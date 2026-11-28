@@ -46,6 +46,8 @@ export const AI_KINDS: AiKind[] = [
   { id: 'q', name: '큐', emoji: '❓', color: '#8E44AD', howTo: GENERIC },
   { id: 'instinct', name: '인스팅트', emoji: '🎯', color: '#C0392B', howTo: GENERIC },
   { id: 'hark', name: '하크', emoji: '⛵', color: '#1F1F1F', howTo: GENERIC },
+  { id: 'kimi', name: '키미', emoji: '🌙', color: '#111111', howTo: GENERIC },
+  { id: 'pally', name: '팰리', emoji: '⚫', color: '#000000', howTo: GENERIC },
   { id: 'other', name: '다른 에이전트', emoji: '🛸', color: '#607D8B', howTo: GENERIC },
 ];
 
