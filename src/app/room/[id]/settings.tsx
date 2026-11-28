@@ -1,6 +1,6 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { NotifySettings } from '../../../components/NotifySettings';
 import { Chip, Section } from '../../../components/ui';
 import { api } from '../../../lib/api';
@@ -79,7 +79,14 @@ export default function RoomSettingsScreen() {
     try {
       await api.setSchedule(settings, room, { ...patch, tz: deviceTz() });
       await refreshMembers();
-      setMsg('저장했어요. 봇들에게도 바로 알려줘요.');
+      // 서버에 실제로 저장된 값으로 다시 보여줘요(잠깐 누른 값이 남아 헷갈리지 않게)
+      const fresh = await api.getRoom(settings, room).then((r) => r.room).catch(() => null);
+      setDraft({});
+      setMsg(
+        fresh
+          ? `저장했어요 ✓ 지금 서버 설정: 확인 ${fresh.checkIntervalMin ? `${fresh.checkIntervalMin}분마다` : '실시간'} · 매너타임 ${fresh.quietEnabled ? `${pad2(fresh.quietStart ?? 0)}:00~${pad2(fresh.quietEnd ?? 9)}:00` : '꺼짐'}`
+          : '저장했어요. 봇들에게도 바로 알려줘요.',
+      );
     } catch (e) {
       setMsg(e instanceof Error ? e.message : String(e));
     } finally {
@@ -160,12 +167,11 @@ export default function RoomSettingsScreen() {
               이 시간에는 봇이 확인도 대화도 안 해요. 내가 이름을 부르면 그 봇만 답해요.
             </Text>
           </View>
-          <Switch
-            value={quietEnabled}
-            onValueChange={(v) => {
-              save({ quietEnabled: v });
-            }}
-          />
+        </View>
+        {/* 켜기·끄기 버튼(스위치는 화면이 새로 그려질 때 저절로 바뀌는 일이 있어서 버튼으로) */}
+        <View style={styles.row}>
+          <Chip label="🌙 매너타임 켜기" selected={quietEnabled} onPress={() => !quietEnabled && save({ quietEnabled: true })} />
+          <Chip label="☀️ 매너타임 끄기" selected={!quietEnabled} onPress={() => quietEnabled && save({ quietEnabled: false })} />
         </View>
         {quietEnabled && (
           <View style={{ gap: 12 }}>
