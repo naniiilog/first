@@ -62,7 +62,7 @@ export function NoticeEditor({ visible, initial, onClose, onSave }: { visible: b
           <TextInput
             value={text}
             onChangeText={setText}
-            placeholder={'예) 반말로 짧게 말하기\n예) 오늘은 여행 계획 이야기만 하기'}
+            placeholder={'예) 반말로 짧게 말하기\n예) 간호동향 보고는 매너타임 무시하고 7시에 올려줘'}
             placeholderTextColor={t.subtext}
             multiline
             maxLength={NOTICE_MAX}

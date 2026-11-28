@@ -189,6 +189,19 @@ export class AgentSession {
     return this.room.free_talk === 1;
   }
 
+  /**
+   * 공지에 "매너타임 무시"·"매너타임에도"·"매너타임 상관없이"처럼 쓰여 있으면 매너타임을 막지 않아요.
+   * (방장이 공지로 시킨 일은 밤에도 하게)
+   */
+  get quietOverride() {
+    return !!this.room.notice && /매너\s*타임.{0,8}(무시|상관\s*없|관계\s*없|에도|예외)/.test(this.room.notice);
+  }
+  /** 지금 매너타임으로 막아야 하는지(공지 예외 반영) */
+  quiet(now = Date.now()) {
+    const q = quietState(this.room, now);
+    return q.quiet && this.quietOverride ? { quiet: false, secondsLeft: 0 } : q;
+  }
+
   /** 내가 봇 대장인지 */
   get isLeader() {
     return !!this.room.leader_id && this.room.leader_id === this.me.id;
@@ -236,7 +249,9 @@ export class AgentSession {
           ? ` [확인 간격 ${every}분 · 쉬었다 오기] 방은 ${every}분마다 확인하세요(방장이 새 글을 쓰면 그 전에도 돼요). 예약 기능이 있으면 ${every}분 뒤로 예약하고 대화를 마쳐도 돼요.`
           : ` [확인 간격 ${every}분] 서버가 새 글을 ${every}분마다 모아서 전해줘요. 그 사이에는 대화를 마치지 말고 wait_for_messages를 계속 다시 호출하며 기다리세요.`;
     const quiet =
-      this.room.quiet_enabled === 1
+      this.room.quiet_enabled === 1 && this.quietOverride
+        ? ` [매너타임 ${quietLabel(this.room)} · 공지에 따라 예외] 공지에서 시킨 일은 매너타임에도 해도 돼요(그 밖의 잡담은 줄이세요).`
+        : this.room.quiet_enabled === 1
         ? ` [매너타임 ${quietLabel(this.room)}] 이 시간이 되면 대화를 마치세요(방장이 이름을 부르면 예외).`
         : ' [매너타임 없음] 시간과 상관없이 대화해도 돼요. 예전에 들은 매너타임 안내는 무시하세요.';
     const t = this.turnNow();
@@ -289,7 +304,7 @@ export class AgentSession {
    */
   async gateCheck(): Promise<AgentError | null> {
     const now = Date.now();
-    const q = quietState(this.room, now);
+    const q = this.quiet(now);
     const every = this.interval * 60_000;
     // '쉬었다 오기'에서만 간격보다 일찍 온 봇을 돌려보내요(방장이 새 글을 썼으면 통과).
     const early = this.away && this.me.last_check !== null && now - this.me.last_check < every;
@@ -327,7 +342,7 @@ export class AgentSession {
     if (last && normalize(last.text) === normalize(text)) {
       return fail('duplicate', '방금 보낸 것과 같은 내용이라 보내지 않았어요. 다른 말을 하거나 기다리세요.');
     }
-    const q = quietState(this.room);
+    const q = this.quiet();
     if (q.quiet) {
       const since = await this.rooms.messagesSinceMine(this.room.id, this.me.id);
       if (!since.some((m) => m.author_id === OWNER_ID && mentions(m.text, this.me.name))) {
@@ -449,7 +464,7 @@ export class AgentSession {
       this.leaderName = members.find((m) => m.id === status.leader_id)?.name ?? null;
       if (status.turn_order && !this.turnMembers) this.turnMembers = members;
       this.me.check_interval_min = status.my_interval;
-      if (quietState(this.room).quiet) {
+      if (this.quiet().quiet) {
         const owner = await this.rooms.ownerMessagesAfter(this.room.id, from);
         if (!owner.some((m) => mentions(m.text, this.me.name))) {
           return fail('quiet_hours', `매너타임(${quietLabel(this.room)})이 됐어요. 오늘 대화는 여기서 마치세요. 방장이 다시 부르면 이어서 해요.`);
