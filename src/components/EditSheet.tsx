@@ -20,7 +20,8 @@ export function EditSheet({
   initialText: string;
   initialTitle?: string;
   withTitle?: boolean;
-  max: number;
+  /** 글자 수 한도(없으면 제한 없음) */
+  max?: number;
   /** 사진 글처럼 글이 비어도 되는 경우 */
   allowEmpty?: boolean;
   onClose: () => void;
@@ -43,7 +44,7 @@ export function EditSheet({
     }
   }
   const changed = text.trim() !== initialText.trim() || (withTitle && title.trim() !== (initialTitle ?? '').trim());
-  const ok = !busy && changed && (allowEmpty || !!text.trim() || (withTitle && !!title.trim()));
+  const ok = !busy && (!max || text.length <= max) && changed && (allowEmpty || !!text.trim() || (withTitle && !!title.trim()));
   const save = async () => {
     if (!ok) return;
     setBusy(true);
@@ -79,7 +80,7 @@ export function EditSheet({
             style={[styles.input, { color: t.text, backgroundColor: t.input }]}
           />
           <Text style={{ color: t.subtext, fontSize: 11, alignSelf: 'flex-end' }}>
-            {text.length}/{max}
+            {max ? `${text.length}/${max}` : `${text.length}자`}
           </Text>
           {err ? <Text style={{ color: '#E5484D', fontSize: 13 }}>{err}</Text> : null}
           <View style={styles.row}>

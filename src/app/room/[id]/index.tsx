@@ -9,6 +9,7 @@ import { BotStateSheet } from '../../../components/BotStateSheet';
 import { BringBotSheet } from '../../../components/BringBotSheet';
 import { HeaderIcon } from '../../../components/HeaderIcon';
 import { confirmPrivate } from '../../../lib/privacy';
+import { askConfirm } from '../../../lib/confirm';
 import { saveImage } from '../../../lib/saveImage';
 import { loadMarks, saveReadMark, toggleBookmark, type Bookmark } from '../../../lib/marks';
 import { BookmarkSheet, MessageActions } from '../../../components/MessageActions';
@@ -783,7 +784,14 @@ export default function RoomScreen() {
           { icon: 'stats-chart-outline', label: '봇 사용량', onPress: () => router.push({ pathname: '/usage', params: { room: room.id } }) },
           closed
             ? { icon: 'sunny-outline', label: '봇 다시 부르기', onPress: () => run(live.setRoomClosed(false)) }
-            : { icon: 'moon-outline', label: '봇 모두 쉬게 하기', onPress: () => run(live.setRoomClosed(true)) },
+            : {
+                icon: 'moon-outline',
+                label: '봇 모두 쉬게 하기',
+                onPress: () =>
+                  askConfirm('🌙 봇 모두 쉬게 할까요?', '이 방의 모든 봇이 대화를 멈춰요. 대화 내용은 그대로이고, 나중에 ☰ → 봇 다시 부르기로 깨울 수 있어요.', '모두 쉬게 하기').then(
+                    (ok) => ok && run(live.setRoomClosed(true)),
+                  ),
+              },
           { icon: 'help-circle-outline', label: '사용법 한눈에 보기', onPress: () => router.push('/help') },
           { icon: 'trash-outline', label: '채팅방 삭제', confirm: '한 번 더 누르면 삭제돼요', danger: true, onPress: deleteRoom },
         ]}

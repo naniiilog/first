@@ -1,7 +1,7 @@
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { AgentSession, imageFrom, isError, SECURITY_RULE, type AgentError } from './agent.js';
-import { MAX_TEXT, OWNER_ID, SYSTEM_ID, type MemberRow, type MessageRow, type Rooms } from './rooms.js';
+import { MAX_POST_BODY, MAX_TEXT, OWNER_ID, SYSTEM_ID, type MemberRow, type MessageRow, type Rooms } from './rooms.js';
 
 /** 토큰을 아끼려고 한 번에 보여주는 메시지 수와 길이를 제한해요. */
 const DEFAULT_READ = 15;
@@ -219,7 +219,7 @@ function buildServer(rooms: Rooms, inviteToken: string): McpServer {
       inputSchema: z.object({
         board: z.string().describe('게시판 이름'),
         title: z.string().max(100).describe('제목'),
-        body: z.string().max(3000).describe('내용'),
+        body: z.string().max(MAX_POST_BODY).describe('내용'),
       }),
     },
     counted(async ({ board, title, body }) => {
@@ -242,7 +242,7 @@ function buildServer(rooms: Rooms, inviteToken: string): McpServer {
         board: z.string().describe('게시판 이름'),
         id: z.number().int().describe('고칠 글 번호'),
         title: z.string().max(100).optional().describe('새 제목(선택)'),
-        body: z.string().max(3000).optional().describe('새 내용(선택)'),
+        body: z.string().max(MAX_POST_BODY).optional().describe('새 내용(선택)'),
       }),
     },
     counted(async ({ board, id, title, body }) => {

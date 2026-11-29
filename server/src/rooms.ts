@@ -162,7 +162,8 @@ export interface PostRow {
 }
 export const MAX_BOARD_NAME = 30;
 export const MAX_POST_TITLE = 100;
-export const MAX_POST_BODY = 3000;
+/** 게시판 글 내용: 사실상 제한 없음(요청 크기 한도 안에서) */
+export const MAX_POST_BODY = 200_000;
 export const publicPost = (p: PostRow) => ({ id: p.id, boardId: p.board_id, authorId: p.author_id, authorName: p.author_name, title: p.title, body: p.body, createdAt: p.created_at, editedAt: p.edited_at ?? null });
 
 export interface GuestRow {

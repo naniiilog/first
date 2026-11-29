@@ -102,7 +102,6 @@ export default function BoardScreen() {
               placeholder="내용"
               placeholderTextColor={t.subtext}
               multiline
-              maxLength={3000}
               style={[styles.body, { color: t.text, borderColor: t.border }]}
             />
             <View style={styles.actions}>
@@ -162,7 +161,6 @@ export default function BoardScreen() {
         withTitle
         initialTitle={editing?.title ?? ''}
         initialText={editing?.body ?? ''}
-        max={3000}
         allowEmpty
         onClose={() => setEditing(null)}
         onSave={async (bb, tt) => {
