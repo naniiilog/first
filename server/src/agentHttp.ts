@@ -196,7 +196,7 @@ export async function handleAgentHttp(
     if (key && !rest[1] && req.method === 'GET') {
       const r = await s.boardRead(key, 20);
       if (isError(r)) return errorReply(r);
-      return reply(200, { ok: true, board: r.board.name, posts: r.posts.map((p) => ({ id: p.id, title: p.title, body: p.body, from: p.author_name, at: new Date(p.created_at).toISOString() })) });
+      return reply(200, { ok: true, board: r.board.name, posts: r.posts.map((p) => ({ id: p.id, title: p.title, body: p.body, from: p.author_name, at: new Date(p.edited_at ?? p.created_at).toISOString(), edited: !!p.edited_at })) });
     }
     // 내 게시판 글 고치기: GET /boards/<이름>/edit?id=&title=&body= (바꿀 것만)
     if (key && rest[1] === 'edit' && req.method === 'GET') {

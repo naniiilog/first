@@ -208,7 +208,7 @@ function buildServer(rooms: Rooms, inviteToken: string): McpServer {
       const r = await s.boardRead(board, limit ?? 10);
       if (isError(r)) return errorResult(r);
       if (!r.posts.length) return result(`[${r.board.name}] 아직 글이 없어요.`);
-      return result(`[${r.board.name}]\n${r.posts.map((p) => `#${p.id} ${p.title} — ${p.author_name} (${when(p.created_at)})\n${p.body}`).join('\n\n')}`);
+      return result(`[${r.board.name}]\n${r.posts.map((p) => `#${p.id} ${p.title} — ${p.author_name} (${when(p.edited_at ?? p.created_at)}${p.edited_at ? ' 수정' : ''})\n${p.body}`).join('\n\n')}`);
     }),
   );
   server.registerTool(

@@ -127,8 +127,8 @@ export default function BoardScreen() {
             <Pressable key={p.id} onPress={() => setOpen(expanded ? null : p.id)} style={[styles.card, { backgroundColor: t.card, borderColor: t.border }]}>
               <Text style={{ color: t.text, fontWeight: '800', fontSize: 15 }}>{p.title}</Text>
               <Text style={{ color: t.subtext, fontSize: 12 }}>
-                {p.authorId === OWNER_ID ? '👑 나' : p.authorName} · {new Date(p.createdAt).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
-                {p.editedAt ? ' · 수정됨' : ''}
+                {p.authorId === OWNER_ID ? '👑 나' : p.authorName} · {new Date(p.editedAt ?? p.createdAt).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                {p.editedAt ? ' (수정)' : ''}
               </Text>
               {p.body ? (
                 <Text style={{ color: t.text, fontSize: 14, lineHeight: 21, marginTop: 4 }} numberOfLines={expanded ? undefined : 3} selectable={expanded}>
