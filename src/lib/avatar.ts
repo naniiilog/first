@@ -33,6 +33,16 @@ const AI_ICONS: Record<string, ImageSourcePropType> = {
   kimi: require('../../assets/ai/kimi.png'),
   pally: require('../../assets/ai/pally.png'),
 };
+/** 목록에 없는 봇(다른 에이전트)에게 무작위로 주는 기본 프로필 5장: 'bot:1'~'bot:5' */
+export const BOT_AVATARS: ImageSourcePropType[] = [
+  require('../../assets/bots/bot1.png'),
+  require('../../assets/bots/bot2.png'),
+  require('../../assets/bots/bot3.png'),
+  require('../../assets/bots/bot4.png'),
+  require('../../assets/bots/bot5.png'),
+];
+export const botAvatar = (n: number) => `bot:${n}`;
+
 export const hasAppIcon = (kind: string) => kind in AI_ICONS;
 export const defaultAvatarOf = (kind: string): ImageSourcePropType => AI_ICONS[kind] ?? DEFAULT_AVATAR;
 
@@ -46,6 +56,8 @@ export function lookOf(kind: string, avatar?: string | null): Look {
   if (avatar?.startsWith('data:image/')) return { emoji: ai.emoji, color: ai.color, image: avatar };
   const icon = avatar?.match(/^icon:(#[0-9a-fA-F]{6})$/);
   if (icon) return { emoji: ai.emoji, color: icon[1], image: defaultAvatarOf(kind), bg: icon[1] };
+  const bot = avatar?.match(/^bot:([1-5])$/);
+  if (bot) return { emoji: ai.emoji, color: ai.color, image: BOT_AVATARS[Number(bot[1]) - 1], bg: '#FAF6F1' };
   const m = avatar?.match(/^emoji:([^:]+):(#[0-9a-fA-F]{6})$/);
   if (m) return { emoji: m[1], color: m[2] };
   return { emoji: ai.emoji, color: ai.color, image: defaultAvatarOf(kind) };

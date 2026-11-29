@@ -107,12 +107,17 @@ const INTERVALS = [0, 1, 5, 10, 15, 20, 30, 40, 60, 120];
 /** 같은 AI 봇을 또 초대할 때 차례로 쓰는 아이콘 배경색(앱의 ICON_BG_COLORS와 같은 색) */
 const SAME_KIND_COLORS = ['#D0EBFF', '#FFE8CC', '#D3F9D8', '#E5DBFF', '#FFE3E3', '#FFF3BF', '#C5F6FA', '#FCC2D7'];
 
+/** 앱 아이콘이 있는 AI 종류(앱의 avatar.ts AI_ICONS와 같아요) */
+const HAS_APP_ICON = new Set(['chatgpt', 'claude', 'gemini', 'grok', 'muse', 'pickle', 'buoy', 'keyring', 'q', 'instinct', 'hark', 'kimi', 'pally']);
+
 function cleanAvatar(v: unknown): string | null | undefined {
   if (v === null) return null;
   if (typeof v !== 'string') return undefined;
   if (/^emoji:[^:]{1,16}:#[0-9a-fA-F]{6}$/.test(v)) return v;
   // 기본 앱 아이콘 + 배경색(같은 봇이 여럿일 때 구분용)
   if (/^icon:#[0-9a-fA-F]{6}$/.test(v)) return v;
+  // 기본 캐릭터 프로필 5장 중 하나
+  if (/^bot:[1-5]$/.test(v)) return v;
   if (/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(v) && v.length <= MAX_AVATAR_CHARS) return v;
   throw new HttpError(400, '프로필 이미지가 너무 크거나 형식이 맞지 않아요.');
 }
@@ -700,8 +705,13 @@ export async function handle(req: Request, env: Env, db: Db, clientIp: string, w
         const name = cleanName(b.name) || cleanName(b.defaultName) || 'AI';
         const same = (await rooms.members(room.id)).filter((x) => x.kind === kind).length;
         const m = await rooms.addMember(room.id, kind, name);
-        // 같은 AI 봇이 이미 있으면 아이콘 배경색을 다르게 줘서 바로 구분돼요(나중에 프로필에서 바꿀 수 있어요).
-        if (same > 0) {
+        // 목록에 없는 봇(앱 아이콘이 없는 종류)은 캐릭터 프로필 5장 중 하나를 무작위로 줘요.
+        if (!HAS_APP_ICON.has(kind)) {
+          const avatar = `bot:${1 + Math.floor(Math.random() * 5)}`;
+          await rooms.updateMember(m, { avatar });
+          m.avatar = avatar;
+        } else if (same > 0) {
+          // 같은 AI 봇이 이미 있으면 아이콘 배경색을 다르게 줘서 바로 구분돼요(나중에 프로필에서 바꿀 수 있어요).
           const avatar = `icon:${SAME_KIND_COLORS[(same - 1) % SAME_KIND_COLORS.length]}`;
           await rooms.updateMember(m, { avatar });
           m.avatar = avatar;

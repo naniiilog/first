@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { aiOf } from '../lib/ais';
-import { AVATAR_COLORS, AVATAR_EMOJIS, emojiAvatar, hasAppIcon, ICON_BG_COLORS, iconAvatar, lookOf } from '../lib/avatar';
+import { AVATAR_COLORS, AVATAR_EMOJIS, BOT_AVATARS, botAvatar, emojiAvatar, hasAppIcon, ICON_BG_COLORS, iconAvatar, lookOf } from '../lib/avatar';
 import { pickPhoto } from '../lib/photo';
 import { useTheme } from '../lib/theme';
 import { Avatar, Button } from './ui';
@@ -96,6 +96,18 @@ export function AvatarEditor({
           </View>
         </>
       )}
+
+      <Text style={[styles.label, { color: t.subtext }]}>캐릭터</Text>
+      <View style={styles.wrap}>
+        {BOT_AVATARS.map((_, i) => {
+          const v = botAvatar(i + 1);
+          return (
+            <Pressable key={v} onPress={() => setDraft(v)} accessibilityLabel={`캐릭터 ${i + 1}`} style={{ borderRadius: 20, borderWidth: 2, borderColor: draft === v ? t.accent : 'transparent', padding: 2 }}>
+              <Avatar bot={lookOf(kind, v)} size={48} />
+            </Pressable>
+          );
+        })}
+      </View>
 
       <Text style={[styles.label, { color: t.subtext }]}>이모지</Text>
       <View style={styles.wrap}>
