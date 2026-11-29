@@ -16,6 +16,7 @@ import { SearchSheet } from '../../../components/SearchSheet';
 import { TurnPanel, TurnSetup } from '../../../components/TurnPanel';
 import { LeaderPicker, NoticeBar, NoticeEditor } from '../../../components/RoomBoard';
 import { RoomMenu } from '../../../components/RoomMenu';
+import { ALL_TAG, applyMention, MentionNames, MentionPicker, MentionText, mentionQuery, type MentionTarget } from '../../../components/Mention';
 import { Avatar } from '../../../components/ui';
 import { api, type Board, type Guest } from '../../../lib/api';
 import { lookOf } from '../../../lib/avatar';
@@ -364,11 +365,20 @@ export default function RoomScreen() {
 
 
   const memberById = Object.fromEntries(members.map((m) => [m.id, m]));
+  // @태그: 봇·초대한 사람·모두
+  const mentionTargets: MentionTarget[] = [
+    { key: '*', name: ALL_TAG, look: { emoji: '📣', color: '#FFD84D' }, sub: '모든 봇 부르기' },
+    ...sorted.map((m) => ({ key: m.id, name: m.name, look: lookOf(m.kind, m.avatar), sub: m.active ? undefined : '쉬는 중' })),
+    ...guests.map((g) => ({ key: 'g' + g.id, name: g.name, look: { emoji: '🙂', color: '#8FC1FF' }, sub: '사람' })),
+  ];
+  const mentionQ = mentionQuery(text);
+  const mentionNames = [ALL_TAG, ...members.map((m) => m.name), ...guests.map((g) => g.name), settings.userName].filter(Boolean);
   const messageById = new Map(messages.map((m) => [m.id, m]));
   const nameOf = (m: ChatMessage) => (m.authorId === OWNER_ID ? settings.userName : (memberById[m.authorId]?.name ?? m.authorName));
   const canSend = !!text.trim() || !!photo;
 
   return (
+    <MentionNames.Provider value={mentionNames}>
     <KeyboardAvoidingView
       style={{ flex: 1, backgroundColor: t.chatBg, paddingBottom: kbPad }}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -781,6 +791,7 @@ export default function RoomScreen() {
         </View>
       )}
 
+      {mentionQ !== null ? <MentionPicker query={mentionQ} targets={mentionTargets} t={t} onPick={(n) => setText((x) => applyMention(x, n))} /> : null}
       <View style={[styles.inputBar, { backgroundColor: t.card, paddingBottom: kbPad > 0 ? 6 : Math.max(insets.bottom, 6) }]}>
         <Pressable onPress={attachPhoto} accessibilityLabel="사진 보내기" style={styles.attachBtn} hitSlop={6}>
           <Ionicons name="image-outline" size={26} color={t.subtext} />
@@ -830,6 +841,7 @@ export default function RoomScreen() {
         </Pressable>
       </Modal>
     </KeyboardAvoidingView>
+    </MentionNames.Provider>
   );
 }
 
@@ -961,7 +973,7 @@ function Bubble({
       {msg.image ? <Photo uri={msg.image} mine={mine} t={t} onOpen={() => onImage(msg.image!)} onReply={onReply} /> : null}
       {msg.text ? (
         <Text style={[styles.bubbleText, { color: mine ? t.myBubbleText : t.botBubbleText }]} selectable={Platform.OS !== 'web'}>
-          {msg.text}
+          <MentionText text={msg.text} color={mine ? t.myBubbleText : t.accent} />
         </Text>
       ) : null}
     </Pressable>

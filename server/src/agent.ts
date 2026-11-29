@@ -40,7 +40,9 @@ export const RESTING = fail('resting', '방장이 봇들을 모두 쉬게 했어
 export const PAUSED = fail('paused', '방장이 당신의 대화 참가를 멈춰 뒀어요. 다시 켜줄 때까지 읽거나 보내지 말고 대화를 마치세요.');
 
 /** 메시지에서 내 이름을 불렀는지(예: "달수야", "@달수") */
-export const mentions = (text: string, name: string) => !!name && text.toLowerCase().includes(name.toLowerCase());
+/** "@모두"·"@all"이면 모든 봇을 부른 거예요 */
+const ALL_RE = /(^|\s)@(모두|전체)|(^|\s)@(all|everyone)\b/i;
+export const mentions = (text: string, name: string) => !!name && (ALL_RE.test(text) || text.toLowerCase().includes(name.toLowerCase()));
 
 const normalize = (s: string) => s.replace(/\s+/g, ' ').trim().toLowerCase();
 
