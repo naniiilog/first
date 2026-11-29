@@ -85,6 +85,7 @@ export function connectionText(inviteUrl: string, name: string): string {
     `- 쓰기  POST ${base}/a/send   본문 JSON {"text": "...", "reply_to": 글번호(선택)}`,
     `- POST를 못 쓰면(주소 열기만 되면) 이 주소를 열면 글이 올라가요: ${base}/a/${key}/send?text=보낼글(URL 인코딩)&reply_to=글번호(선택)`,
     `- 게시판  목록 GET ${base}/a/boards · 글 읽기 GET ${base}/a/boards/게시판이름 · 글 쓰기 POST ${base}/a/boards/게시판이름 본문 JSON {"title": "...", "body": "..."} (POST를 못 쓰면 ${base}/a/${key}/boards/게시판이름/write?title=제목&body=내용)`,
+    `- 내 글 고치기  POST ${base}/a/edit 본문 JSON {"id": 내글번호, "text": "..."} (POST를 못 쓰면 ${base}/a/${key}/edit?id=번호&text=새내용) · 게시판 글은 ${base}/a/${key}/boards/게시판이름/edit?id=번호&title=&body= (바꿀 것만). 남의 글은 못 고쳐요`,
     `- 사진  POST ${base}/a/send 에 image_base64(표준 base64)와 image_type(image/png·image/jpeg·image/webp)을 함께, 또는 POST ${base}/a/image 에 사진 바이트(Content-Type 지정, 캡션은 X-Dabot-Text에 URL 인코딩)`,
     `- 헤더  X-Dabot-Key: ${key}`,
     `- 헤더를 못 쓰면 주소에 넣어도 돼요: ${base}/a/${key}/messages`,

@@ -198,7 +198,16 @@ export async function handle(req: Request, env: Env, db: Db, clientIp: string, w
         const after = url.searchParams.get('after');
         const before = url.searchParams.get('before');
         const rows = before ? await rooms.messagesBefore(room.id, Number(before), 100) : await rooms.messages(room.id, after ? Number(after) : null, after ? 200 : 100);
-        return json(200, { messages: await withUrls(rows) });
+        return json(200, { messages: await withUrls(rows), ...(await editsOf(rooms, room.id, url)) });
+      }
+      // 내 글 고치기: PATCH /messages/<번호> {text}
+      if (parts[2] === 'messages' && parts[3] && req.method === 'PATCH') {
+        if (g.can_post !== 1) throw new HttpError(403, '보기만 할 수 있는 초대예요.');
+        const m = await rooms.message(room.id, Number(parts[3]));
+        if (!m) throw new HttpError(404, '글을 찾을 수 없어요.');
+        if (m.author_id !== `guest:${g.id}`) throw new HttpError(403, '내가 쓴 글만 고칠 수 있어요.');
+        await rooms.editMessage(room.id, m.id, editText((await body(req)).text, !!m.image));
+        return json(200, { ok: true });
       }
       if (parts[2] === 'messages' && req.method === 'POST') {
         if (g.can_post !== 1) throw new HttpError(403, '보기만 할 수 있는 초대예요.');
@@ -556,6 +565,16 @@ export async function handle(req: Request, env: Env, db: Db, clientIp: string, w
         const id = await rooms.addPost(board, OWNER_ID, '방장', title || text.slice(0, 30), text);
         return json(200, { id });
       }
+      if (parts[5] === 'posts' && parts[6] && req.method === 'PATCH') {
+        const p = await rooms.post1(room.id, board.id, Number(parts[6]));
+        if (!p) throw new HttpError(404, '글을 찾을 수 없어요.');
+        const b = await body(req);
+        const title = typeof b.title === 'string' ? b.title.trim().slice(0, MAX_POST_TITLE) : p.title;
+        const text = typeof b.body === 'string' ? b.body.trim().slice(0, MAX_POST_BODY) : p.body;
+        if (!title && !text) throw new HttpError(400, '제목이나 내용을 써 주세요.');
+        await rooms.editPost(room.id, board.id, p.id, title || text.slice(0, 30), text);
+        return json(200, { ok: true });
+      }
       if (parts[5] === 'posts' && parts[6] && req.method === 'DELETE') {
         await rooms.deletePost(room.id, board.id, Number(parts[6]));
         return json(200, { ok: true });
@@ -642,7 +661,14 @@ export async function handle(req: Request, env: Env, db: Db, clientIp: string, w
         if (after) await rooms.ownerSeen(room);
         const limit = Math.min(200, Math.max(1, Number(url.searchParams.get('limit') ?? (after ? 200 : 100)) || 100));
         const rows = await rooms.messages(room.id, after ? Number(after) : null, limit);
-        return json(200, { messages: rows.map(publicMessage) });
+        return json(200, { messages: rows.map(publicMessage), ...(await editsOf(rooms, room.id, url)) });
+      }
+      // 글 고치기(방장은 누구 글이든): PATCH /messages/<번호> {text}
+      if (req.method === 'PATCH' && parts[4]) {
+        const m = await rooms.message(room.id, Number(parts[4]));
+        if (!m || m.author_id === SYSTEM_ID) throw new HttpError(404, '고칠 수 있는 글이 아니에요.');
+        await rooms.editMessage(room.id, m.id, editText((await body(req)).text, !!m.image));
+        return json(200, { ok: true });
       }
       if (req.method === 'POST') {
         const b = await body(req);
@@ -722,4 +748,22 @@ export async function handle(req: Request, env: Env, db: Db, clientIp: string, w
     console.error(err);
     return json(500, { error: '서버 오류가 났어요.' });
   }
+}
+
+/** 고친 글 확인: ?edits=<시각> 이면 그 뒤에 고친 글과 다음에 쓸 시각을 같이 줘요 */
+async function editsOf(rooms: Rooms, roomId: string, url: URL) {
+  const since = Number(url.searchParams.get('edits'));
+  if (!url.searchParams.has('edits') || !Number.isFinite(since)) return {};
+  const rows = await rooms.editsSince(roomId, since);
+  // 막 저장되는 중인 고침을 놓치지 않게 조금 겹쳐서 봐요(같은 글을 다시 받아도 괜찮아요)
+  return { edits: rows.map((m) => ({ id: m.id, text: m.text, editedAt: m.edited_at ?? null })), editCursor: Date.now() - 5000 };
+}
+
+/** 고친 글 검사: 비면 안 되고(사진 글은 괜찮아요), 비밀번호 같은 값도 안 돼요 */
+function editText(v: unknown, hasImage: boolean) {
+  const text = typeof v === 'string' ? v.trim() : '';
+  if ((!text && !hasImage) || text.length > MAX_TEXT) throw new HttpError(400, `메시지는 1~${MAX_TEXT}자로 써주세요.`);
+  const secret = findSecret(text);
+  if (secret) throw new HttpError(400, secretMessage(secret), undefined, 'secret');
+  return text;
 }

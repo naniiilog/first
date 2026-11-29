@@ -26,10 +26,14 @@ async function guestCall<T>(token: string, path: string, init: { method?: string
   if (!res.ok) throw new Error((data as { error?: string }).error ?? `오류 ${res.status}`);
   return data as T;
 }
+/** 새 글 + (edits=시각을 주면) 그 뒤에 고친 글 */
+export type MessagesRes = { messages: ChatMessage[]; edits?: { id: number; text: string; editedAt: number | null }[]; editCursor?: number };
 export const guestApi = {
   info: (t: string) =>
     guestCall<{ room: { id: string; name: string; freeTalk: boolean }; me: { id: string; name: string; canPost: boolean }; members: Member[] }>(t, ''),
-  messages: (t: string, after: number | null) => guestCall<{ messages: ChatMessage[] }>(t, `/messages${after !== null ? `?after=${after}` : ''}`),
+  messages: (t: string, after: number | null, edits?: number) =>
+    guestCall<MessagesRes>(t, `/messages?${after !== null ? `after=${after}&` : ''}${edits ? `edits=${edits}` : ''}`),
+  edit: (t: string, id: number, text: string) => guestCall<{ ok: true }>(t, `/messages/${id}`, { method: 'PATCH', body: { text } }),
   older: (t: string, before: number) => guestCall<{ messages: ChatMessage[] }>(t, `/messages?before=${before}`),
   send: (t: string, text: string, replyTo: number | null) => guestCall<{ id: number }>(t, '/messages', { method: 'POST', body: { text, replyTo } }),
 };
@@ -123,6 +127,7 @@ export interface Post {
   title: string;
   body: string;
   createdAt: number;
+  editedAt?: number | null;
 }
 
 export interface Guest {
@@ -244,6 +249,8 @@ export const api = {
     call<{ posts: Post[] }>(s, `/api/rooms/${r.id}/boards/${boardId}/posts${before ? `?before=${before}` : ''}`, { ownerToken: r.ownerToken }),
   addPost: (s: Settings, r: LocalRoom, boardId: string, title: string, body: string) =>
     call<{ id: number }>(s, `/api/rooms/${r.id}/boards/${boardId}/posts`, { method: 'POST', body: { title, body }, ownerToken: r.ownerToken }),
+  editPost: (s: Settings, r: LocalRoom, boardId: string, id: number, title: string, body: string) =>
+    call(s, `/api/rooms/${r.id}/boards/${boardId}/posts/${id}`, { method: 'PATCH', body: { title, body }, ownerToken: r.ownerToken }),
   deletePost: (s: Settings, r: LocalRoom, boardId: string, id: number) =>
     call(s, `/api/rooms/${r.id}/boards/${boardId}/posts/${id}`, { method: 'DELETE', ownerToken: r.ownerToken }),
 
@@ -257,8 +264,11 @@ export const api = {
       `/api/rooms/${r.id}/messages/search?q=${encodeURIComponent(q)}${before ? `&before=${before}` : ''}`,
       { ownerToken: r.ownerToken },
     ),
-  messages: (s: Settings, r: LocalRoom, after: number | null) =>
-    call<{ messages: ChatMessage[] }>(s, `/api/rooms/${r.id}/messages${after !== null ? `?after=${after}` : ''}`, { ownerToken: r.ownerToken }),
+  messages: (s: Settings, r: LocalRoom, after: number | null, edits?: number) =>
+    call<MessagesRes>(s, `/api/rooms/${r.id}/messages?${after !== null ? `after=${after}&` : ''}${edits ? `edits=${edits}` : ''}`, { ownerToken: r.ownerToken }),
+  /** 글 고치기(방장은 누구 글이든) */
+  editMessage: (s: Settings, r: LocalRoom, id: number, text: string) =>
+    call(s, `/api/rooms/${r.id}/messages/${id}`, { method: 'PATCH', body: { text }, ownerToken: r.ownerToken }),
 
   lastMessage: async (s: Settings, r: LocalRoom) =>
     (await call<{ messages: ChatMessage[] }>(s, `/api/rooms/${r.id}/messages?limit=1`, { ownerToken: r.ownerToken })).messages[0] ?? null,

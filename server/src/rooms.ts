@@ -97,6 +97,8 @@ export interface MessageRow {
   reply_to: number | null;
   /** 사진(data:image/...;base64,...) */
   image: string | null;
+  /** 고친 시각 */
+  edited_at?: number | null;
 }
 
 /** 추측하기 어려운 무작위 문자열(초대 링크·방장 토큰에 써요) */
@@ -132,6 +134,7 @@ export const publicMessage = (m: MessageRow) => ({
   createdAt: m.created_at,
   replyTo: m.reply_to ?? null,
   image: m.image ?? null,
+  editedAt: m.edited_at ?? null,
 });
 
 const pad2 = (n: number) => String(n).padStart(2, '0');
@@ -155,11 +158,12 @@ export interface PostRow {
   title: string;
   body: string;
   created_at: number;
+  edited_at?: number | null;
 }
 export const MAX_BOARD_NAME = 30;
 export const MAX_POST_TITLE = 100;
 export const MAX_POST_BODY = 3000;
-export const publicPost = (p: PostRow) => ({ id: p.id, boardId: p.board_id, authorId: p.author_id, authorName: p.author_name, title: p.title, body: p.body, createdAt: p.created_at });
+export const publicPost = (p: PostRow) => ({ id: p.id, boardId: p.board_id, authorId: p.author_id, authorName: p.author_name, title: p.title, body: p.body, createdAt: p.created_at, editedAt: p.edited_at ?? null });
 
 export interface GuestRow {
   id: string;
@@ -525,6 +529,15 @@ export class Rooms {
     return this.db.first<MessageRow>('SELECT * FROM messages WHERE room_id = ? AND author_id = ? ORDER BY id DESC LIMIT 1', roomId, authorId);
   }
 
+  /** 글 고치기(사진은 그대로, 글만) */
+  editMessage(roomId: string, id: number, text: string) {
+    return this.db.run('UPDATE messages SET text = ?, edited_at = ? WHERE room_id = ? AND id = ?', text.slice(0, MAX_TEXT), Date.now(), roomId, id);
+  }
+  /** 이 시각 뒤에 고친 글들(화면이 이미 받은 글을 새로 고치려고) */
+  editsSince(roomId: string, since: number) {
+    return this.db.all<MessageRow>('SELECT * FROM messages WHERE room_id = ? AND edited_at > ? ORDER BY edited_at ASC LIMIT 100', roomId, since);
+  }
+
   message(roomId: string, id: number) {
     return this.db.first<MessageRow>('SELECT * FROM messages WHERE room_id = ? AND id = ?', roomId, id);
   }
@@ -645,6 +658,12 @@ export class Rooms {
     );
     await this.post(board.room_id, SYSTEM_ID, '안내', `📋 [${board.name}] ${authorName}: ${title}`);
     return r.lastId;
+  }
+  post1(roomId: string, boardId: string, id: number) {
+    return this.db.first<PostRow>('SELECT * FROM posts WHERE room_id = ? AND board_id = ? AND id = ?', roomId, boardId, id);
+  }
+  editPost(roomId: string, boardId: string, id: number, title: string, body: string) {
+    return this.db.run('UPDATE posts SET title = ?, body = ?, edited_at = ? WHERE room_id = ? AND board_id = ? AND id = ?', title, body, Date.now(), roomId, boardId, id);
   }
   deletePost(roomId: string, boardId: string, id: number) {
     return this.db.run('DELETE FROM posts WHERE room_id = ? AND board_id = ? AND id = ?', roomId, boardId, id);

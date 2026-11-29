@@ -12,6 +12,7 @@ import { confirmPrivate } from '../../../lib/privacy';
 import { saveImage } from '../../../lib/saveImage';
 import { loadMarks, saveReadMark, toggleBookmark, type Bookmark } from '../../../lib/marks';
 import { BookmarkSheet, MessageActions } from '../../../components/MessageActions';
+import { EditSheet } from '../../../components/EditSheet';
 import { SearchSheet } from '../../../components/SearchSheet';
 import { TurnPanel, TurnSetup } from '../../../components/TurnPanel';
 import { LeaderPicker, NoticeBar, NoticeEditor } from '../../../components/RoomBoard';
@@ -58,6 +59,8 @@ export default function RoomScreen() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const [text, setText] = useState('');
+  /** 고치는 중인 글 */
+  const [editing, setEditing] = useState<ChatMessage | null>(null);
   const [sendError, setSendError] = useState<string | null>(null);
   const listRef = useRef<FlatList<Row>>(null);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -695,6 +698,27 @@ export default function RoomScreen() {
         onCopy={() => {
           if (actionMsg?.text) Clipboard.setStringAsync(actionMsg.text).then(() => setSendError('글을 복사했어요.')).catch(() => {});
         }}
+        // 방장은 안내 글만 빼고 누구 글이든 고칠 수 있어요.
+        onEdit={actionMsg && actionMsg.authorId !== SYSTEM_ID && !actionMsg.pending ? () => setEditing(actionMsg) : undefined}
+      />
+      <EditSheet
+        visible={!!editing}
+        heading={editing && editing.authorId !== OWNER_ID ? `${editing.authorName}의 글 고치기` : '내 글 고치기'}
+        initialText={editing?.text ?? ''}
+        max={1000}
+        allowEmpty={!!editing?.image}
+        onClose={() => setEditing(null)}
+        onSave={async (body) => {
+          if (!editing) return null;
+          if (!(await confirmPrivate(body))) return null;
+          try {
+            await api.editMessage(settings, room, editing.id, body);
+            live.applyEdits([{ id: editing.id, text: body, editedAt: Date.now() }]);
+            return null;
+          } catch (e) {
+            return e instanceof Error ? e.message : String(e);
+          }
+        }}
       />
       <BookmarkSheet
         visible={showMarks}
@@ -976,6 +1000,7 @@ function Bubble({
           <MentionText text={msg.text} color={mine ? t.myBubbleText : t.accent} />
         </Text>
       ) : null}
+      {msg.editedAt ? <Text style={{ color: mine ? t.myBubbleText : t.subtext, opacity: 0.7, fontSize: 10, marginTop: 2, alignSelf: 'flex-end' }}>수정됨</Text> : null}
     </Pressable>
   );
 }

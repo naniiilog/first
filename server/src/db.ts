@@ -88,7 +88,7 @@ const SCHEMA = [
 ];
 
 /** 표 구조가 바뀔 때마다 1씩 올려요. 이미 최신이면 질의 1번으로 확인을 끝내요(무료 플랜 질의 수 절약). */
-const SCHEMA_VERSION = '22';
+const SCHEMA_VERSION = '23';
 
 let schemaReady: Promise<void> | null = null;
 export function ensureSchema(db: Db): Promise<void> {
@@ -165,6 +165,10 @@ export function ensureSchema(db: Db): Promise<void> {
     }
     // 사람 초대 링크 유효기간(NULL이면 기한 없음)
     await db.run('ALTER TABLE guests ADD COLUMN expires_at INTEGER').catch(() => {});
+    // 글 고치기: 고친 시각(NULL이면 안 고침)
+    await db.run('ALTER TABLE messages ADD COLUMN edited_at INTEGER').catch(() => {});
+    await db.run('ALTER TABLE posts ADD COLUMN edited_at INTEGER').catch(() => {});
+    await db.run('CREATE INDEX IF NOT EXISTS messages_room_edit ON messages(room_id, edited_at)').catch(() => {});
     await db.run(
       "INSERT INTO app_settings (key, value) VALUES ('schema_version', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
       SCHEMA_VERSION,

@@ -17,6 +17,7 @@ export function MessageActions({
   onReply,
   onBookmark,
   onCopy,
+  onEdit,
 }: {
   msg: ChatMessage | null;
   marked: boolean;
@@ -24,6 +25,8 @@ export function MessageActions({
   onReply: () => void;
   onBookmark: () => void;
   onCopy: () => void;
+  /** 고칠 수 있는 글이면 */
+  onEdit?: () => void;
 }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
@@ -32,6 +35,7 @@ export function MessageActions({
     { icon: 'arrow-undo-outline', label: '답장', run: onReply },
     { icon: marked ? 'bookmark' : 'bookmark-outline', label: marked ? '북마크 해제' : '북마크 (나중에 다시 보기)', run: onBookmark },
     ...(msg.text ? [{ icon: 'copy-outline' as Icon, label: '글 복사', run: onCopy }] : []),
+    ...(onEdit ? [{ icon: 'create-outline' as Icon, label: '수정', run: onEdit }] : []),
   ];
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose}>

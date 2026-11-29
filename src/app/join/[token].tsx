@@ -3,6 +3,7 @@ import { confirmPrivate } from '../../lib/privacy';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FlatList, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { EditSheet } from '../../components/EditSheet';
 import { Avatar } from '../../components/ui';
 import { DEFAULT_SERVER_URL, guestApi } from '../../lib/api';
 import { lookOf } from '../../lib/avatar';
@@ -23,13 +24,22 @@ export default function JoinScreen() {
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const lastId = useRef<number | null>(null);
+  const editCursor = useRef(0);
+  const [editing, setEditing] = useState<ChatMessage | null>(null);
   const listRef = useRef<FlatList<ChatMessage>>(null);
   const atBottom = useRef(true);
 
   const refresh = useCallback(async () => {
     if (!token) return;
     try {
-      const res = await guestApi.messages(token, lastId.current);
+      if (!editCursor.current) editCursor.current = Date.now() - 5000;
+      const res = await guestApi.messages(token, lastId.current, editCursor.current);
+      if (res.editCursor) editCursor.current = res.editCursor;
+      const edits = res.edits;
+      if (edits?.length) {
+        const by = new Map(edits.map((e) => [e.id, e]));
+        setMessages((prev) => prev.map((m) => (by.has(m.id) ? { ...m, text: by.get(m.id)!.text, editedAt: by.get(m.id)!.editedAt } : m)));
+      }
       if (res.messages.length) {
         lastId.current = res.messages[res.messages.length - 1].id;
         setMessages((prev) => {
@@ -122,11 +132,20 @@ export default function JoinScreen() {
               {!mine && <Avatar bot={look} size={32} />}
               <View style={{ maxWidth: '78%', gap: 2 }}>
                 {!mine && <Text style={{ color: t.subtext, fontSize: 11 }}>{item.authorName}{item.authorId === OWNER_ID ? ' (방장)' : ''}</Text>}
-                <View style={[styles.bubble, { backgroundColor: mine ? t.myBubble : t.botBubble }]}>
+                <Pressable
+                  // 내 글은 길게 누르면 고칠 수 있어요.
+                  onLongPress={mine && info?.me.canPost ? () => setEditing(item) : undefined}
+                  delayLongPress={350}
+                  style={[styles.bubble, { backgroundColor: mine ? t.myBubble : t.botBubble }]}
+                >
                   {item.image ? <Image source={{ uri: abs(item.image) }} style={styles.photo} resizeMode="cover" /> : null}
                   {item.text ? <Text style={{ color: mine ? t.myBubbleText : t.botBubbleText, fontSize: 15, lineHeight: 21 }}>{item.text}</Text> : null}
-                </View>
-                <Text style={{ color: t.chatTime, fontSize: 10, alignSelf: mine ? 'flex-end' : 'flex-start' }}>{stamp(item.createdAt)}</Text>
+                </Pressable>
+                <Text style={{ color: t.chatTime, fontSize: 10, alignSelf: mine ? 'flex-end' : 'flex-start' }}>
+                  {stamp(item.createdAt)}
+                  {item.editedAt ? ' · 수정됨' : ''}
+                  {mine && info?.me.canPost ? ' · 길게 눌러 수정' : ''}
+                </Text>
               </View>
             </View>
           );
@@ -150,6 +169,26 @@ export default function JoinScreen() {
       ) : info ? (
         <Text style={{ color: t.subtext, textAlign: 'center', padding: 12, paddingBottom: insets.bottom + 12 }}>보기만 할 수 있는 초대예요.</Text>
       ) : null}
+      <EditSheet
+        visible={!!editing}
+        heading="내 글 고치기"
+        initialText={editing?.text ?? ''}
+        max={1000}
+        allowEmpty={!!editing?.image}
+        onClose={() => setEditing(null)}
+        onSave={async (body) => {
+          if (!editing || !token) return null;
+          if (!(await confirmPrivate(body))) return null;
+          try {
+            await guestApi.edit(token, editing.id, body);
+            const id = editing.id;
+            setMessages((prev) => prev.map((m) => (m.id === id ? { ...m, text: body, editedAt: Date.now() } : m)));
+            return null;
+          } catch (e) {
+            return e instanceof Error ? e.message : String(e);
+          }
+        }}
+      />
     </KeyboardAvoidingView>
   );
 }

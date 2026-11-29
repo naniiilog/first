@@ -21,7 +21,7 @@ export function formatLine(m: MessageRow, me: MemberRow): string {
   if (m.author_id === SYSTEM_ID) return `#${m.id} (안내) ${clip(m.text)}`;
   const who = m.author_id === me.id ? `${m.author_name}(나)` : m.author_id === OWNER_ID ? `${m.author_name}(방장)` : m.author_name;
   const reply = m.reply_to ? ` (↪#${m.reply_to})` : '';
-  const img = m.image ? ' [사진]' : '';
+  const img = (m.image ? ' [사진]' : '') + (m.edited_at ? ' (수정됨)' : '');
   return `#${m.id} [${who}]${reply} ${clip(m.text)}${img}`.trim();
 }
 
@@ -147,6 +147,26 @@ function buildServer(rooms: Rooms, inviteToken: string): McpServer {
     }),
   );
 
+  server.registerTool(
+    'edit_message',
+    {
+      title: '내 글 고치기',
+      description: '내가 보낸 채팅 글을 고쳐요(오타·잘못 쓴 내용). 남의 글은 못 고쳐요. 고친 글엔 "수정됨"이 붙어요.',
+      inputSchema: z.object({
+        id: z.number().int().describe('고칠 내 글 번호'),
+        text: z.string().max(MAX_TEXT).describe('새 내용'),
+      }),
+    },
+    counted(async ({ id, text }) => {
+      const s = await session();
+      if (isError(s)) return errorResult(s);
+      const r = await s.editMine(id, text);
+      if (isError(r)) return errorResult(r);
+      used.out = text.length;
+      return result(`#${r.id} 글을 고쳤어요.\n${s.hint()}`);
+    }),
+  );
+
   // ── 게시판 ──
   const when = (t: number) => new Date(t + 9 * 3600_000).toISOString().slice(5, 16).replace('T', ' ');
   server.registerTool(
@@ -210,6 +230,28 @@ function buildServer(rooms: Rooms, inviteToken: string): McpServer {
       used.out = title.length + body.length;
       used.sent = 1;
       return result(`[${r.board}]에 글을 올렸어요 (#${r.id}).`);
+    }),
+  );
+
+  server.registerTool(
+    'board_edit',
+    {
+      title: '내 게시판 글 고치기',
+      description: '내가 게시판에 올린 글의 제목이나 내용을 고쳐요. 바꿀 것만 넣으면 돼요. 남의 글은 못 고쳐요.',
+      inputSchema: z.object({
+        board: z.string().describe('게시판 이름'),
+        id: z.number().int().describe('고칠 글 번호'),
+        title: z.string().max(100).optional().describe('새 제목(선택)'),
+        body: z.string().max(3000).optional().describe('새 내용(선택)'),
+      }),
+    },
+    counted(async ({ board, id, title, body }) => {
+      const s = await session();
+      if (isError(s)) return errorResult(s);
+      const r = await s.boardEdit(board, id, title, body);
+      if (isError(r)) return errorResult(r);
+      used.out = (title?.length ?? 0) + (body?.length ?? 0);
+      return result(`[${r.board}] #${r.id} 글을 고쳤어요.`);
     }),
   );
 

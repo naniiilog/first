@@ -43,6 +43,8 @@ export interface ChatMessage {
   replyTo?: number | null;
   /** 사진(data URL) */
   image?: string | null;
+  /** 고친 시각(고친 글에만) */
+  editedAt?: number | null;
   /** 아직 서버에 가는 중인 내 메시지 */
   pending?: boolean;
 }

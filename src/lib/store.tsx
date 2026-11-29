@@ -100,6 +100,8 @@ export function useLiveRoom(roomId: string | undefined, opts: { messages?: boole
   const [error, setError] = useState<string | null>(null);
   const [gone, setGone] = useState(false);
   const lastId = useRef<number | null>(null);
+  /** 고친 글을 이 시각 뒤부터 받아요 */
+  const editCursor = useRef(0);
   /** 불러온 것 중 가장 오래된 글 번호, 그 앞에 더 있는지 */
   const oldestId = useRef<number | null>(null);
   const [hasOlder, setHasOlder] = useState(true);
@@ -128,11 +130,20 @@ export function useLiveRoom(roomId: string | undefined, opts: { messages?: boole
     }
   }, [room, settings, setRoomName]);
 
+  /** 고친 글을 화면의 글에 반영해요 */
+  const applyEdits = useCallback((edits: { id: number; text: string; editedAt?: number | null }[]) => {
+    const by = new Map(edits.map((e) => [e.id, e]));
+    setMessages((prev) => (prev.some((m) => by.has(m.id)) ? prev.map((m) => (by.has(m.id) ? { ...m, text: by.get(m.id)!.text, editedAt: by.get(m.id)!.editedAt ?? Date.now() } : m)) : prev));
+  }, []);
+
   const refreshMessages = useCallback(async () => {
     if (!room) return;
     try {
       const first = lastId.current === null;
-      const res = await api.messages(settings, room, lastId.current);
+      if (!editCursor.current) editCursor.current = Date.now() - 5000;
+      const res = await api.messages(settings, room, lastId.current, editCursor.current);
+      if (res.editCursor) editCursor.current = res.editCursor;
+      if (res.edits?.length) applyEdits(res.edits);
       if (first) {
         oldestId.current = res.messages[0]?.id ?? null;
         // 처음엔 최근 100개만 받아요. 그보다 적으면 더 오래된 글은 없어요.
@@ -149,7 +160,7 @@ export function useLiveRoom(roomId: string | undefined, opts: { messages?: boole
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
-  }, [room, settings]);
+  }, [room, settings, applyEdits]);
 
   /** 오래된 대화 100개 더 불러오기. 불러온 글들을 돌려줘요. */
   const loadOlder = useCallback(async (): Promise<ChatMessage[]> => {
@@ -320,5 +331,6 @@ export function useLiveRoom(roomId: string | undefined, opts: { messages?: boole
     toggleFreeTalk,
     setRoomClosed,
     sendMessage,
+    applyEdits,
   };
 }

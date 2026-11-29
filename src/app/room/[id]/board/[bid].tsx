@@ -2,6 +2,7 @@ import { Stack, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { EditSheet } from '../../../../components/EditSheet';
 import { api, type Board, type Post } from '../../../../lib/api';
 import { confirmPrivate } from '../../../../lib/privacy';
 import { useStore } from '../../../../lib/store';
@@ -24,6 +25,7 @@ export default function BoardScreen() {
   const [open, setOpen] = useState<number | null>(null);
   const [armed, setArmed] = useState<number | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  const [editing, setEditing] = useState<Post | null>(null);
 
   const load = useCallback(async () => {
     if (!room || !bid) return;
@@ -127,6 +129,7 @@ export default function BoardScreen() {
               <Text style={{ color: t.text, fontWeight: '800', fontSize: 15 }}>{p.title}</Text>
               <Text style={{ color: t.subtext, fontSize: 12 }}>
                 {p.authorId === OWNER_ID ? '👑 나' : p.authorName} · {new Date(p.createdAt).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                {p.editedAt ? ' · 수정됨' : ''}
               </Text>
               {p.body ? (
                 <Text style={{ color: t.text, fontSize: 14, lineHeight: 21, marginTop: 4 }} numberOfLines={expanded ? undefined : 3} selectable={expanded}>
@@ -135,6 +138,9 @@ export default function BoardScreen() {
               ) : null}
               {expanded ? (
                 <View style={[styles.actions, { marginTop: 6 }]}>
+                  <Pressable onPress={() => setEditing(p)} style={[styles.small, { borderColor: t.accent }]}>
+                    <Text style={{ color: t.accent, fontWeight: '700', fontSize: 12 }}>수정</Text>
+                  </Pressable>
                   <Pressable onPress={() => remove(p)} style={[styles.small, { borderColor: t.danger }]}>
                     <Text style={{ color: t.danger, fontWeight: '700', fontSize: 12 }}>{armed === p.id ? '한 번 더 누르면 지워요' : '지우기'}</Text>
                   </Pressable>
@@ -150,6 +156,28 @@ export default function BoardScreen() {
         ) : null}
         {note ? <Text style={{ color: t.subtext, fontSize: 13 }}>{note}</Text> : null}
       </ScrollView>
+      <EditSheet
+        visible={!!editing}
+        heading={editing && editing.authorId !== OWNER_ID ? `${editing.authorName}의 글 고치기` : '글 고치기'}
+        withTitle
+        initialTitle={editing?.title ?? ''}
+        initialText={editing?.body ?? ''}
+        max={3000}
+        allowEmpty
+        onClose={() => setEditing(null)}
+        onSave={async (bb, tt) => {
+          if (!editing) return null;
+          if (!tt && !bb) return '제목이나 내용을 써 주세요.';
+          if (!(await confirmPrivate(`${tt}\n${bb}`))) return null;
+          try {
+            await api.editPost(settings, room, bid, editing.id, tt, bb);
+            await load();
+            return null;
+          } catch (e) {
+            return e instanceof Error ? e.message : String(e);
+          }
+        }}
+      />
     </KeyboardAvoidingView>
   );
 }

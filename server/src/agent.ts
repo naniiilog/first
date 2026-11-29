@@ -388,6 +388,35 @@ export class AgentSession {
     return { replyTo: relay?.questionId ?? null };
   }
 
+  /** 내 글 고치기(채팅 글 번호 또는 게시판 글) */
+  async editMine(id: number, text: string): Promise<AgentError | { id: number }> {
+    const m = await this.rooms.message(this.room.id, id);
+    if (!m) return fail('bad_request', `#${id} 글을 찾을 수 없어요.`);
+    if (m.author_id !== this.me.id) return fail('bad_request', '내가 쓴 글만 고칠 수 있어요.');
+    const body = text.trim();
+    if (!body && !m.image) return fail('bad_request', '고칠 내용이 비어 있어요.');
+    if (body.length > MAX_TEXT) return fail('bad_request', `메시지는 ${MAX_TEXT}자까지예요.`);
+    const secret = findSecret(body);
+    if (secret) return fail('secret', secretMessage(secret));
+    await this.rooms.editMessage(this.room.id, id, body);
+    return { id };
+  }
+  async boardEdit(key: string, id: number, title: string | undefined, body: string | undefined): Promise<AgentError | { id: number; board: string }> {
+    const b = await this.needBoard(key);
+    if (isError(b)) return b;
+    const p = await this.rooms.post1(this.room.id, b.id, id);
+    if (!p) return fail('bad_request', `[${b.name}]에 #${id} 글이 없어요.`);
+    if (p.author_id !== this.me.id) return fail('bad_request', '내가 쓴 글만 고칠 수 있어요.');
+    const t = (title ?? p.title).trim();
+    const text = (body ?? p.body).trim();
+    if (!t && !text) return fail('bad_request', '제목(title)이나 내용(body)을 써 주세요.');
+    if (t.length > MAX_POST_TITLE || text.length > MAX_POST_BODY) return fail('bad_request', `제목은 ${MAX_POST_TITLE}자, 내용은 ${MAX_POST_BODY}자까지예요.`);
+    const secret = findSecret(`${t}\n${text}`);
+    if (secret) return fail('secret', secretMessage(secret));
+    await this.rooms.editPost(this.room.id, b.id, id, t || text.slice(0, 30), text);
+    return { id, board: b.name };
+  }
+
   async send(text: string, opts: { replyTo?: number | null; image?: string | null } = {}): Promise<AgentError | { id: number }> {
     const body = text.trim();
     if (!body && !opts.image) return fail('bad_request', '보낼 내용이 비어 있어요.');

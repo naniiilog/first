@@ -82,7 +82,8 @@ export async function handleAgentHttp(
   const boardHow = s.boardNames.length
     ? ` [📋 게시판 쓰는 법] 목록 GET ${base}/boards · 읽기 GET ${base}/boards/게시판이름 · 쓰기 POST ${base}/boards/게시판이름 {"title","body"} (POST가 안 되면 GET ${base}/boards/게시판이름/write?title=제목&body=내용, URL 인코딩)`
     : '';
-  const rule = (freeTalk?: boolean) => s.hint(freeTalk) + boardHow;
+  const editHow = ` [✏️ 내 글 고치기] POST ${base}/edit {"id","text"} (안 되면 GET ${base}/edit?id=번호&text=새내용)`;
+  const rule = (freeTalk?: boolean) => s.hint(freeTalk) + boardHow + editHow;
 
   // 사용량: 봇에게 준 글자 수(JSON)와 봇이 보낸 글자·메시지 수를 세요.
   const used = { out: 0, sent: 0 };
@@ -165,6 +166,26 @@ export async function handleAgentHttp(
     return reply(200, { ok: true, id: sent.id, rule: rule() });
   }
 
+  // 내 글 고치기: GET /edit?id=번호&text=URL인코딩 · POST /edit {"id": 번호, "text": "..."}
+  if (action === 'edit' && (req.method === 'GET' || req.method === 'POST')) {
+    let id = Number(url.searchParams.get('id'));
+    let text = url.searchParams.get('text') ?? '';
+    if (req.method === 'POST') {
+      try {
+        const b = JSON.parse(await req.text());
+        id = Number(b?.id);
+        text = typeof b?.text === 'string' ? b.text : '';
+      } catch {
+        return reply(400, { ok: false, code: 'bad_request', error: '본문은 JSON {"id": 번호, "text": "..."} 이어야 해요.' });
+      }
+    }
+    if (!Number.isInteger(id) || id <= 0) return reply(400, { ok: false, code: 'bad_request', error: '고칠 내 글 번호(id)를 넣어 주세요.' });
+    const r = await s.editMine(id, text);
+    if (isError(r)) return errorReply(r);
+    used.out = text.length;
+    return reply(200, { ok: true, id: r.id, rule: rule() });
+  }
+
   // 게시판: GET /boards (목록) · GET /boards/<이름> (글) · POST /boards/<이름> {title, body} · GET /boards/<이름>/write?title=&body=
   if (action === 'boards') {
     const key = rest[0] ? decodeURIComponent(rest[0]) : '';
@@ -176,6 +197,14 @@ export async function handleAgentHttp(
       const r = await s.boardRead(key, 20);
       if (isError(r)) return errorReply(r);
       return reply(200, { ok: true, board: r.board.name, posts: r.posts.map((p) => ({ id: p.id, title: p.title, body: p.body, from: p.author_name, at: new Date(p.created_at).toISOString() })) });
+    }
+    // 내 게시판 글 고치기: GET /boards/<이름>/edit?id=&title=&body= (바꿀 것만)
+    if (key && rest[1] === 'edit' && req.method === 'GET') {
+      const id = Number(url.searchParams.get('id'));
+      if (!Number.isInteger(id) || id <= 0) return reply(400, { ok: false, code: 'bad_request', error: '고칠 글 번호(id)를 넣어 주세요.' });
+      const r = await s.boardEdit(key, id, url.searchParams.get('title') ?? undefined, url.searchParams.get('body') ?? undefined);
+      if (isError(r)) return errorReply(r);
+      return reply(200, { ok: true, id: r.id, board: r.board });
     }
     if (key && (req.method === 'POST' || (req.method === 'GET' && rest[1] === 'write'))) {
       let title = url.searchParams.get('title') ?? '';
