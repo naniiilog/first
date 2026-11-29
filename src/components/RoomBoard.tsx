@@ -8,7 +8,6 @@ import { stamp } from '../lib/time';
 import type { Member } from '../lib/types';
 import { Avatar } from './ui';
 
-const NOTICE_MAX = 3000;
 
 /** 채팅방 위에 고정된 공지. 접으면 한 줄, 누르면 펼쳐서 전체를 보고 고칠 수 있어요. */
 export function NoticeBar({ text, at, onEdit }: { text: string; at: number; onEdit: () => void }) {
@@ -65,11 +64,10 @@ export function NoticeEditor({ visible, initial, onClose, onSave }: { visible: b
             placeholder={'예) 반말로 짧게 말하기\n예) 간호동향 보고는 매너타임 무시하고 7시에 올려줘'}
             placeholderTextColor={t.subtext}
             multiline
-            maxLength={NOTICE_MAX}
             style={[styles.input, { color: t.text, backgroundColor: t.input }]}
           />
           <Text style={{ color: t.subtext, fontSize: 11, alignSelf: 'flex-end' }}>
-            {text.length}/{NOTICE_MAX}
+            {text.length}자
           </Text>
           <View style={styles.row}>
             {initial ? (

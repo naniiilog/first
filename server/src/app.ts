@@ -397,7 +397,7 @@ export async function handle(req: Request, env: Env, db: Db, clientIp: string, w
         }
         // 방 공지: 글이면 쓰기(바꾸기), null·빈 글이면 내리기
         if (b.notice !== undefined) {
-          const text = typeof b.notice === 'string' ? b.notice.trim().slice(0, 3000) : '';
+          const text = typeof b.notice === 'string' ? b.notice.trim().slice(0, MAX_TEXT) : '';
           await rooms.setNotice(room.id, text || null);
           await rooms.post(room.id, SYSTEM_ID, '안내', text ? `📌 공지를 ${room.notice ? '바꿨어요' : '올렸어요'}: ${text}` : '📌 공지를 내렸어요.');
         }

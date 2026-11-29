@@ -64,7 +64,6 @@ export default function BoardsScreen() {
           onChangeText={setName}
           placeholder="새 게시판 이름 (예: 회의록, 자료실)"
           placeholderTextColor={t.subtext}
-          maxLength={30}
           onSubmitEditing={add}
           style={[styles.input, { color: t.text, borderColor: t.border }]}
         />
@@ -82,7 +81,6 @@ export default function BoardsScreen() {
               value={editName}
               onChangeText={setEditName}
               autoFocus
-              maxLength={30}
               onSubmitEditing={() => rename(b)}
               onBlur={() => rename(b)}
               style={[styles.input, { color: t.text, borderColor: t.accent }]}

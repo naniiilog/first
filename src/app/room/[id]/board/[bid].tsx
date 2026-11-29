@@ -116,7 +116,6 @@ export default function BoardScreen() {
               onChangeText={setTitle}
               placeholder="제목"
               placeholderTextColor={t.subtext}
-              maxLength={100}
               style={[styles.title, { color: t.text, borderColor: t.border }]}
             />
             <TextInput

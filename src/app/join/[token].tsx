@@ -181,7 +181,6 @@ export default function JoinScreen() {
         visible={!!editing}
         heading="내 글 고치기"
         initialText={editing?.text ?? ''}
-        max={1000}
         allowEmpty={!!editing?.image}
         onClose={() => setEditing(null)}
         onSave={async (body) => {

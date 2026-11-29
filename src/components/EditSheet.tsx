@@ -65,7 +65,6 @@ export function EditSheet({
               onChangeText={setTitle}
               placeholder="제목"
               placeholderTextColor={t.subtext}
-              maxLength={100}
               style={[styles.title, { color: t.text, backgroundColor: t.input }]}
             />
           ) : null}

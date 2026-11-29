@@ -3,7 +3,8 @@ import type { Db } from './db.js';
 
 export const OWNER_ID = 'owner';
 export const SYSTEM_ID = 'system';
-export const MAX_TEXT = 1000;
+/** 채팅 글: 사실상 제한 없음(요청 크기 한도 안에서) */
+export const MAX_TEXT = 200_000;
 
 export interface RoomRow {
   id: string;
@@ -160,8 +161,8 @@ export interface PostRow {
   created_at: number;
   edited_at?: number | null;
 }
-export const MAX_BOARD_NAME = 30;
-export const MAX_POST_TITLE = 100;
+export const MAX_BOARD_NAME = 1000;
+export const MAX_POST_TITLE = 10_000;
 /** 게시판 글 내용: 사실상 제한 없음(요청 크기 한도 안에서) */
 export const MAX_POST_BODY = 200_000;
 export const publicPost = (p: PostRow) => ({ id: p.id, boardId: p.board_id, authorId: p.author_id, authorName: p.author_name, title: p.title, body: p.body, createdAt: p.created_at, editedAt: p.edited_at ?? null });

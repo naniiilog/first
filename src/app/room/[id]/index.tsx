@@ -710,7 +710,6 @@ export default function RoomScreen() {
         visible={!!editing}
         heading={editing && editing.authorId !== OWNER_ID ? `${editing.authorName}의 글 고치기` : '내 글 고치기'}
         initialText={editing?.text ?? ''}
-        max={1000}
         allowEmpty={!!editing?.image}
         onClose={() => setEditing(null)}
         onSave={async (body) => {
@@ -843,7 +842,6 @@ export default function RoomScreen() {
           spellCheck={false}
           multiline
           numberOfLines={1}
-          maxLength={1000}
           style={[styles.input, { color: t.text, backgroundColor: t.input }]}
           onSubmitEditing={Platform.OS === 'web' ? send : undefined}
           blurOnSubmit={Platform.OS === 'web'}

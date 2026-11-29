@@ -1,7 +1,7 @@
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { AgentSession, imageFrom, isError, SECURITY_RULE, type AgentError } from './agent.js';
-import { MAX_POST_BODY, MAX_TEXT, OWNER_ID, SYSTEM_ID, type MemberRow, type MessageRow, type Rooms } from './rooms.js';
+import { MAX_POST_BODY, MAX_POST_TITLE, MAX_TEXT, OWNER_ID, SYSTEM_ID, type MemberRow, type MessageRow, type Rooms } from './rooms.js';
 
 /** 토큰을 아끼려고 한 번에 보여주는 메시지 수와 길이를 제한해요. */
 const DEFAULT_READ = 15;
@@ -15,6 +15,8 @@ const POLL_MS = 6000;
 const MAX_IMAGES = 2;
 
 const clip = (s: string) => (s.length > MAX_CHARS_PER_MESSAGE ? `${s.slice(0, MAX_CHARS_PER_MESSAGE)}…` : s);
+/** 사람(방장·초대한 사람) 글은 길어도 다 보여주고, 봇끼리 긴 글만 줄여서 토큰을 아껴요 */
+const clipFor = (m: MessageRow) => (m.author_id === OWNER_ID || m.author_id.startsWith('guest:') ? m.text : clip(m.text));
 
 /** "#번호 [이름] (↪#답장) 내용 [사진]" 형식 */
 export function formatLine(m: MessageRow, me: MemberRow): string {
@@ -22,7 +24,7 @@ export function formatLine(m: MessageRow, me: MemberRow): string {
   const who = m.author_id === me.id ? `${m.author_name}(나)` : m.author_id === OWNER_ID ? `${m.author_name}(방장)` : m.author_name;
   const reply = m.reply_to ? ` (↪#${m.reply_to})` : '';
   const img = (m.image ? ' [사진]' : '') + (m.edited_at ? ' (수정됨)' : '');
-  return `#${m.id} [${who}]${reply} ${clip(m.text)}${img}`.trim();
+  return `#${m.id} [${who}]${reply} ${clipFor(m)}${img}`.trim();
 }
 
 type Content = { type: 'text'; text: string } | { type: 'image'; data: string; mimeType: string };
@@ -126,7 +128,7 @@ function buildServer(rooms: Rooms, inviteToken: string): McpServer {
     'send_message',
     {
       title: '메시지 보내기',
-      description: `내 이름으로 방에 메시지를 보내요. 1~3문장으로 짧게 (최대 ${MAX_TEXT}자), 이름표는 붙이지 마세요. 특정 글에 답하면 reply_to에 그 글 번호를 넣어요. 사진을 보낼 땐 image_base64와 image_type을 함께 보내요.`,
+      description: `내 이름으로 방에 메시지를 보내요. 1~3문장으로 짧게, 이름표는 붙이지 마세요. 특정 글에 답하면 reply_to에 그 글 번호를 넣어요. 사진을 보낼 땐 image_base64와 image_type을 함께 보내요.`,
       inputSchema: z.object({
         text: z.string().max(MAX_TEXT).describe('보낼 내용'),
         reply_to: z.number().int().optional().describe('답장할 글 번호'),
@@ -218,7 +220,7 @@ function buildServer(rooms: Rooms, inviteToken: string): McpServer {
       description: '게시판에 내 이름으로 글을 올려요(제목과 내용). 대화를 정리하거나 오래 남길 내용을 올릴 때 써요. 올리면 채팅방에 알림이 가요.',
       inputSchema: z.object({
         board: z.string().describe('게시판 이름'),
-        title: z.string().max(100).describe('제목'),
+        title: z.string().max(MAX_POST_TITLE).describe('제목'),
         body: z.string().max(MAX_POST_BODY).describe('내용'),
       }),
     },
@@ -241,7 +243,7 @@ function buildServer(rooms: Rooms, inviteToken: string): McpServer {
       inputSchema: z.object({
         board: z.string().describe('게시판 이름'),
         id: z.number().int().describe('고칠 글 번호'),
-        title: z.string().max(100).optional().describe('새 제목(선택)'),
+        title: z.string().max(MAX_POST_TITLE).optional().describe('새 제목(선택)'),
         body: z.string().max(MAX_POST_BODY).optional().describe('새 내용(선택)'),
       }),
     },
