@@ -8,7 +8,7 @@ import { stamp } from '../lib/time';
 import type { Member } from '../lib/types';
 import { Avatar } from './ui';
 
-const NOTICE_MAX = 500;
+const NOTICE_MAX = 3000;
 
 /** 채팅방 위에 고정된 공지. 접으면 한 줄, 누르면 펼쳐서 전체를 보고 고칠 수 있어요. */
 export function NoticeBar({ text, at, onEdit }: { text: string; at: number; onEdit: () => void }) {
@@ -164,7 +164,7 @@ const styles = StyleSheet.create({
   smallBtn: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, borderWidth: 1 },
   backdrop: { flex: 1, backgroundColor: 'rgba(15,18,34,0.28)', justifyContent: 'flex-end' },
   sheet: { borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 16, gap: 10 },
-  input: { minHeight: 110, maxHeight: 220, borderRadius: 12, padding: 12, fontSize: 15, textAlignVertical: 'top' },
+  input: { minHeight: 140, maxHeight: 360, borderRadius: 12, padding: 12, fontSize: 15, textAlignVertical: 'top' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   btn: { paddingHorizontal: 16, paddingVertical: 10, borderRadius: 999 },
   option: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10, borderRadius: 14, borderWidth: 1 },
