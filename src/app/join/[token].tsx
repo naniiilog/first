@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { FlatList, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { EditSheet } from '../../components/EditSheet';
+import { longPressBuzz } from '../../lib/haptic';
 import { Avatar } from '../../components/ui';
 import { DEFAULT_SERVER_URL, guestApi } from '../../lib/api';
 import { lookOf } from '../../lib/avatar';
@@ -134,9 +135,16 @@ export default function JoinScreen() {
                 {!mine && <Text style={{ color: t.subtext, fontSize: 11 }}>{item.authorName}{item.authorId === OWNER_ID ? ' (방장)' : ''}</Text>}
                 <Pressable
                   // 내 글은 길게 누르면 고칠 수 있어요.
-                  onLongPress={mine && info?.me.canPost ? () => setEditing(item) : undefined}
+                  onLongPress={
+                    mine && info?.me.canPost
+                      ? () => {
+                          longPressBuzz();
+                          setEditing(item);
+                        }
+                      : undefined
+                  }
                   delayLongPress={350}
-                  style={[styles.bubble, { backgroundColor: mine ? t.myBubble : t.botBubble }]}
+                  style={({ pressed }) => [styles.bubble, { backgroundColor: mine ? t.myBubble : t.botBubble, opacity: pressed && mine ? 0.75 : 1 }]}
                 >
                   {item.image ? <Image source={{ uri: abs(item.image) }} style={styles.photo} resizeMode="cover" /> : null}
                   {item.text ? <Text style={{ color: mine ? t.myBubbleText : t.botBubbleText, fontSize: 15, lineHeight: 21 }}>{item.text}</Text> : null}

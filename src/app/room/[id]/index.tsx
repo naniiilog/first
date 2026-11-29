@@ -10,6 +10,7 @@ import { BringBotSheet } from '../../../components/BringBotSheet';
 import { HeaderIcon } from '../../../components/HeaderIcon';
 import { confirmPrivate } from '../../../lib/privacy';
 import { askConfirm } from '../../../lib/confirm';
+import { longPressBuzz } from '../../../lib/haptic';
 import { saveImage } from '../../../lib/saveImage';
 import { loadMarks, saveReadMark, toggleBookmark, type Bookmark } from '../../../lib/marks';
 import { BookmarkSheet, MessageActions } from '../../../components/MessageActions';
@@ -607,7 +608,10 @@ export default function RoomScreen() {
             quotedName={nameOf}
             t={t}
             onProfile={openMembers}
-            onReply={() => setActionMsg(item.msg)}
+            onReply={() => {
+              longPressBuzz();
+              setActionMsg(item.msg);
+            }}
             marked={bookmarks.some((b) => b.id === item.msg.id)}
             onImage={setViewing}
             onQuote={item.msg.replyTo ? () => jumpTo(item.msg.replyTo!) : undefined}
@@ -992,10 +996,11 @@ function Bubble({
     <Pressable
       onLongPress={onReply}
       delayLongPress={350}
-      accessibilityHint="길게 누르면 답장·북마크·복사"
-      style={[
+      accessibilityHint="길게 누르면 답장·북마크·복사·수정"
+      style={({ pressed }) => [
         styles.bubble,
-        { backgroundColor: mine ? t.myBubble : t.botBubble, opacity: msg.pending ? 0.6 : 1 },
+        // 누르고 있으면 살짝 작아지고 흐려져서 눌린 게 보여요
+        { backgroundColor: mine ? t.myBubble : t.botBubble, opacity: msg.pending ? 0.6 : pressed ? 0.75 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] },
         flash && { borderWidth: 3, borderColor: '#F59E0B' },
         first && (mine ? { borderTopRightRadius: 4 } : { borderTopLeftRadius: 4 }),
       ]}
