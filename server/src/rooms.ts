@@ -666,6 +666,13 @@ export class Rooms {
   editPost(roomId: string, boardId: string, id: number, title: string, body: string) {
     return this.db.run('UPDATE posts SET title = ?, body = ?, edited_at = ? WHERE room_id = ? AND board_id = ? AND id = ?', title, body, Date.now(), roomId, boardId, id);
   }
+  async deletePosts(roomId: string, boardId: string, ids: number[]) {
+    for (let i = 0; i < ids.length; i += 50) {
+      const part = ids.slice(i, i + 50);
+      if (!part.length) continue;
+      await this.db.run(`DELETE FROM posts WHERE room_id = ? AND board_id = ? AND id IN (${part.map(() => '?').join(',')})`, roomId, boardId, ...part);
+    }
+  }
   deletePost(roomId: string, boardId: string, id: number) {
     return this.db.run('DELETE FROM posts WHERE room_id = ? AND board_id = ? AND id = ?', roomId, boardId, id);
   }

@@ -565,6 +565,14 @@ export async function handle(req: Request, env: Env, db: Db, clientIp: string, w
         const id = await rooms.addPost(board, OWNER_ID, '방장', title || text.slice(0, 30), text);
         return json(200, { id });
       }
+      // 여러 글 한꺼번에 지우기: POST /posts/delete {ids: [번호...]}
+      if (parts[5] === 'posts' && parts[6] === 'delete' && req.method === 'POST') {
+        const ids = (await body(req)).ids;
+        if (!Array.isArray(ids)) throw new HttpError(400, '지울 글 번호(ids)를 주세요.');
+        const list = ids.filter((x): x is number => Number.isInteger(x)).slice(0, 500);
+        await rooms.deletePosts(room.id, board.id, list);
+        return json(200, { ok: true, deleted: list.length });
+      }
       if (parts[5] === 'posts' && parts[6] && req.method === 'PATCH') {
         const p = await rooms.post1(room.id, board.id, Number(parts[6]));
         if (!p) throw new HttpError(404, '글을 찾을 수 없어요.');

@@ -4,6 +4,7 @@ import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollVie
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { EditSheet } from '../../../../components/EditSheet';
 import { api, type Board, type Post } from '../../../../lib/api';
+import { askConfirm } from '../../../../lib/confirm';
 import { confirmPrivate } from '../../../../lib/privacy';
 import { useStore } from '../../../../lib/store';
 import { useTheme } from '../../../../lib/theme';
@@ -26,6 +27,8 @@ export default function BoardScreen() {
   const [armed, setArmed] = useState<number | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [editing, setEditing] = useState<Post | null>(null);
+  /** 골라서 지우기: null이면 고르는 중이 아니에요 */
+  const [picked, setPicked] = useState<Set<number> | null>(null);
 
   const load = useCallback(async () => {
     if (!room || !bid) return;
@@ -82,6 +85,26 @@ export default function BoardScreen() {
     api.deletePost(settings, room, bid, p.id).then(load).catch(fail);
   };
 
+  const togglePick = (id: number) =>
+    setPicked((cur) => {
+      const next = new Set(cur ?? []);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const removePicked = async () => {
+    if (!picked?.size) return;
+    if (!(await askConfirm('🗑️ 글 지우기', `고른 글 ${picked.size}개를 지울까요? 지운 글은 되돌릴 수 없어요.`, `${picked.size}개 지우기`))) return;
+    api
+      .deletePosts(settings, room, bid, [...picked])
+      .then(() => {
+        setNote(`글 ${picked.size}개를 지웠어요.`);
+        setPicked(null);
+        return load();
+      })
+      .catch(fail);
+  };
+
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: t.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Stack.Screen options={{ title: board ? `📋 ${board.name}` : '게시판' }} />
@@ -113,10 +136,30 @@ export default function BoardScreen() {
               </Pressable>
             </View>
           </View>
+        ) : picked ? (
+          <View style={[styles.pickBar, { backgroundColor: t.card, borderColor: t.danger }]}>
+            <Text style={{ color: t.text, fontWeight: '700', flex: 1 }}>{picked.size}개 골랐어요</Text>
+            <Pressable onPress={() => setPicked(posts && picked.size < posts.length ? new Set(posts.map((p) => p.id)) : new Set())} style={[styles.small, { borderColor: t.border }]}>
+              <Text style={{ color: t.text, fontWeight: '700', fontSize: 12 }}>{posts && picked.size < posts.length ? '모두 고르기' : '모두 풀기'}</Text>
+            </Pressable>
+            <Pressable onPress={() => setPicked(null)} style={[styles.small, { borderColor: t.border }]}>
+              <Text style={{ color: t.text, fontWeight: '700', fontSize: 12 }}>취소</Text>
+            </Pressable>
+            <Pressable onPress={removePicked} disabled={!picked.size} style={[styles.small, { borderColor: t.danger, backgroundColor: picked.size ? t.danger : 'transparent' }]}>
+              <Text style={{ color: picked.size ? '#fff' : t.danger, fontWeight: '800', fontSize: 12 }}>지우기</Text>
+            </Pressable>
+          </View>
         ) : (
-          <Pressable onPress={() => setWriting(true)} style={[styles.writeBtn, { backgroundColor: t.accent }]}>
-            <Text style={{ color: t.accentText, fontWeight: '800' }}>✏️ 글쓰기</Text>
-          </Pressable>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <Pressable onPress={() => setWriting(true)} style={[styles.writeBtn, { backgroundColor: t.accent, flex: 1 }]}>
+              <Text style={{ color: t.accentText, fontWeight: '800' }}>✏️ 글쓰기</Text>
+            </Pressable>
+            {posts?.length ? (
+              <Pressable onPress={() => setPicked(new Set())} style={[styles.writeBtn, { borderColor: t.border, borderWidth: 1, paddingHorizontal: 16 }]}>
+                <Text style={{ color: t.text, fontWeight: '700' }}>☑️ 골라서 지우기</Text>
+              </Pressable>
+            ) : null}
+          </View>
         )}
 
         {posts === null ? <ActivityIndicator color={t.accent} /> : null}
@@ -124,8 +167,19 @@ export default function BoardScreen() {
         {posts?.map((p) => {
           const expanded = open === p.id;
           return (
-            <Pressable key={p.id} onPress={() => setOpen(expanded ? null : p.id)} style={[styles.card, { backgroundColor: t.card, borderColor: t.border }]}>
-              <Text style={{ color: t.text, fontWeight: '800', fontSize: 15 }}>{p.title}</Text>
+            <Pressable
+              key={p.id}
+              onPress={() => (picked ? togglePick(p.id) : setOpen(expanded ? null : p.id))}
+              style={[styles.card, { backgroundColor: t.card, borderColor: picked?.has(p.id) ? t.danger : t.border }]}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                {picked ? (
+                  <View style={[styles.check, { borderColor: picked.has(p.id) ? t.danger : t.subtext, backgroundColor: picked.has(p.id) ? t.danger : 'transparent' }]}>
+                    {picked.has(p.id) ? <Text style={{ color: '#fff', fontSize: 13, fontWeight: '900', lineHeight: 15 }}>✓</Text> : null}
+                  </View>
+                ) : null}
+                <Text style={{ color: t.text, fontWeight: '800', fontSize: 15, flex: 1 }}>{p.title}</Text>
+              </View>
               <Text style={{ color: t.subtext, fontSize: 12 }}>
                 {p.authorId === OWNER_ID ? '👑 나' : p.authorName} · {new Date(p.editedAt ?? p.createdAt).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
                 {p.editedAt ? ' (수정)' : ''}
@@ -135,7 +189,7 @@ export default function BoardScreen() {
                   {p.body}
                 </Text>
               ) : null}
-              {expanded ? (
+              {expanded && !picked ? (
                 <View style={[styles.actions, { marginTop: 6 }]}>
                   <Pressable onPress={() => setEditing(p)} style={[styles.small, { borderColor: t.accent }]}>
                     <Text style={{ color: t.accent, fontWeight: '700', fontSize: 12 }}>수정</Text>
@@ -181,12 +235,14 @@ export default function BoardScreen() {
 }
 
 const styles = StyleSheet.create({
+  pickBar: { flexDirection: 'row', alignItems: 'center', gap: 6, padding: 10, borderRadius: 14, borderWidth: 1 },
+  check: { width: 20, height: 20, borderRadius: 6, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   card: { padding: 14, borderRadius: 14, borderWidth: StyleSheet.hairlineWidth, gap: 4 },
   title: { fontSize: 16, fontWeight: '700', borderBottomWidth: StyleSheet.hairlineWidth, paddingVertical: 8 },
   body: { fontSize: 15, minHeight: 140, textAlignVertical: 'top', paddingVertical: 8 },
   actions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8 },
   btn: { paddingHorizontal: 16, paddingVertical: 9, borderRadius: 999 },
-  writeBtn: { alignSelf: 'flex-start', paddingHorizontal: 18, paddingVertical: 10, borderRadius: 999 },
+  writeBtn: { alignSelf: 'flex-start', alignItems: 'center', paddingHorizontal: 18, paddingVertical: 10, borderRadius: 999 },
   small: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, borderWidth: 1 },
   more: { alignSelf: 'center', paddingHorizontal: 16, paddingVertical: 8, borderRadius: 999, borderWidth: 1 },
 });

@@ -251,6 +251,8 @@ export const api = {
     call<{ id: number }>(s, `/api/rooms/${r.id}/boards/${boardId}/posts`, { method: 'POST', body: { title, body }, ownerToken: r.ownerToken }),
   editPost: (s: Settings, r: LocalRoom, boardId: string, id: number, title: string, body: string) =>
     call(s, `/api/rooms/${r.id}/boards/${boardId}/posts/${id}`, { method: 'PATCH', body: { title, body }, ownerToken: r.ownerToken }),
+  deletePosts: (s: Settings, r: LocalRoom, boardId: string, ids: number[]) =>
+    call(s, `/api/rooms/${r.id}/boards/${boardId}/posts/delete`, { method: 'POST', body: { ids }, ownerToken: r.ownerToken }),
   deletePost: (s: Settings, r: LocalRoom, boardId: string, id: number) =>
     call(s, `/api/rooms/${r.id}/boards/${boardId}/posts/${id}`, { method: 'DELETE', ownerToken: r.ownerToken }),
 
