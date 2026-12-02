@@ -240,7 +240,7 @@ export async function notifyDisconnected(db: Db, origin: string) {
     `SELECT r.*, m.id AS m_id, m.name AS m_name, m.last_seen AS m_seen, m.check_interval_min AS m_every
        FROM members m JOIN rooms r ON r.id = m.room_id
       WHERE m.active = 1 AND m.exhausted = 0 AND m.disc_notified = 0 AND m.last_seen IS NOT NULL
-        AND m.last_seen > ? AND r.closed = 0 AND r.notify_mode <> 'off'`,
+        AND m.last_seen > ? AND r.closed = 0 AND r.notify_mode <> 'off' AND r.notify_disc <> 0`,
     now - 6 * 3600_000,
   );
   let v: Vapid | null = null;

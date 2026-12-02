@@ -332,6 +332,7 @@ export async function handle(req: Request, env: Env, db: Db, clientIp: string, w
             notifySilent: room.notify_silent === 1,
             notifySound: room.notify_sound || 'default',
             notifyPreview: room.notify_preview === 1,
+            notifyDisc: room.notify_disc !== 0,
             talkLevel: room.talk_level || 'normal',
             // 방 공지와 봇 대장
             notice: room.notice || null,
@@ -372,8 +373,9 @@ export async function handle(req: Request, env: Env, db: Db, clientIp: string, w
         const notifyName = typeof b.notifyName === 'string' ? cleanName(b.notifyName) : undefined;
         const notifySound = typeof b.notifySound === 'string' && NOTIFY_SOUNDS.includes(b.notifySound) ? b.notifySound : undefined;
         const notifyPreview = typeof b.notifyPreview === 'boolean' ? b.notifyPreview : undefined;
-        if (notifyMode !== undefined || notifySilent !== undefined || notifyName !== undefined || notifySound !== undefined || notifyPreview !== undefined) {
-          await rooms.setNotify(room.id, { mode: notifyMode, silent: notifySilent, name: notifyName, sound: notifySound, preview: notifyPreview });
+        const notifyDisc = typeof b.notifyDisc === 'boolean' ? b.notifyDisc : undefined;
+        if (notifyMode !== undefined || notifySilent !== undefined || notifyName !== undefined || notifySound !== undefined || notifyPreview !== undefined || notifyDisc !== undefined) {
+          await rooms.setNotify(room.id, { mode: notifyMode, silent: notifySilent, name: notifyName, sound: notifySound, preview: notifyPreview, disc: notifyDisc });
         }
         // 순서 대화: turnOrder(멤버 번호 배열)로 시작·바꾸기, null이면 끝내기, turnNext:true면 다음 차례로
         if (b.turnOrder !== undefined || b.turnNext === true) {

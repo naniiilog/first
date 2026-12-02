@@ -51,6 +51,8 @@ export interface RoomRow {
   leader_id: string | null;
   /** 1이면 알림에 대화 내용을 보여줘요(기본 0: 숨김) */
   notify_preview: number;
+  /** 봇 연결 끊김 알림(1 켜짐) */
+  notify_disc?: number;
   /** 봇 말 수: low · normal · high */
   talk_level: string;
 }
@@ -207,7 +209,8 @@ export class Rooms {
   notifier?: (room: RoomRow, msg: MessageRow) => void;
 
   /** 알림 설정 */
-  async setNotify(roomId: string, patch: { mode?: string; silent?: boolean; name?: string; sound?: string; preview?: boolean }) {
+  async setNotify(roomId: string, patch: { mode?: string; silent?: boolean; name?: string; sound?: string; preview?: boolean; disc?: boolean }) {
+    if (patch.disc !== undefined) await this.db.run('UPDATE rooms SET notify_disc = ? WHERE id = ?', patch.disc ? 1 : 0, roomId);
     if (patch.preview !== undefined) await this.db.run('UPDATE rooms SET notify_preview = ? WHERE id = ?', patch.preview ? 1 : 0, roomId);
     if (patch.sound !== undefined) await this.db.run('UPDATE rooms SET notify_sound = ? WHERE id = ?', patch.sound, roomId);
     // 조건을 바꾸면 '묶어서' 3분 간격도 새로 시작해요.

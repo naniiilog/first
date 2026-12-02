@@ -20,13 +20,14 @@ export function NotifySettings({ settings, room, info, refresh }: { settings: Se
   const [on, setOn] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
-  const [draft, setDraft] = useState<{ mode?: NotifyMode; silent?: boolean; sound?: string; preview?: boolean }>({});
+  const [draft, setDraft] = useState<{ mode?: NotifyMode; silent?: boolean; sound?: string; preview?: boolean; disc?: boolean }>({});
   const supported = pushSupported();
   const mode = draft.mode ?? info.notifyMode ?? 'off';
   const silent = draft.silent ?? info.notifySilent ?? false;
   const sound = draft.sound ?? info.notifySound ?? 'default';
   const picked = silent ? 'silent' : sound;
   const preview = draft.preview ?? info.notifyPreview ?? false;
+  const disc = draft.disc ?? info.notifyDisc ?? true;
   /** 폰 설정에서 이 칸 소리가 바뀌었는지(설정 화면에 다녀오면 다시 확인해요) */
   const [chState, setChState] = useState<'ok' | 'changed' | 'free' | 'missing' | null>(null);
   useEffect(() => {
@@ -56,13 +57,14 @@ export function NotifySettings({ settings, room, info, refresh }: { settings: Se
     };
   }, [supported, settings, room]);
 
-  const save = async (patch: { notifyMode?: NotifyMode; notifySilent?: boolean; notifyName?: string; notifySound?: string; notifyPreview?: boolean }) => {
+  const save = async (patch: { notifyMode?: NotifyMode; notifySilent?: boolean; notifyName?: string; notifySound?: string; notifyPreview?: boolean; notifyDisc?: boolean }) => {
     setDraft((d) => ({
       ...d,
       ...(patch.notifyMode ? { mode: patch.notifyMode } : {}),
       ...(patch.notifySilent !== undefined ? { silent: patch.notifySilent } : {}),
       ...(patch.notifySound ? { sound: patch.notifySound } : {}),
       ...(patch.notifyPreview !== undefined ? { preview: patch.notifyPreview } : {}),
+      ...(patch.notifyDisc !== undefined ? { disc: patch.notifyDisc } : {}),
     }));
     await api.setNotify(settings, room, patch);
     await refresh();
@@ -164,6 +166,16 @@ export function NotifySettings({ settings, room, info, refresh }: { settings: Se
                   </Text>
                 </View>
                 <Switch value={preview} onValueChange={(v) => save({ notifyPreview: v }).catch((e) => setMsg(String(e)))} />
+              </View>
+
+              {/* 봇 연결 끊김 알림: 켜기·끄기 버튼(스위치는 저절로 바뀌는 일이 있어서) */}
+              <View style={[styles.previewRow, { backgroundColor: t.card, borderColor: t.border, flexDirection: 'column', alignItems: 'stretch' }]}>
+                <Text style={{ color: t.text, fontWeight: '700' }}>🔌 봇 연결 끊김 알림 {disc ? '켜짐' : '꺼짐'}</Text>
+                <Text style={{ color: t.subtext, fontSize: 12, lineHeight: 17 }}>봇이 한동안 방을 확인하지 않으면 알려줘요. 알림을 누르면 그 봇을 다시 부를 수 있어요.</Text>
+                <View style={styles.row}>
+                  <Chip label="🔔 받기" selected={disc} onPress={() => !disc && save({ notifyDisc: true }).catch((e) => setMsg(String(e)))} />
+                  <Chip label="🔕 안 받기" selected={!disc} onPress={() => disc && save({ notifyDisc: false }).catch((e) => setMsg(String(e)))} />
+                </View>
               </View>
 
               <Text style={{ color: t.text, fontWeight: '600' }}>알림 방식</Text>

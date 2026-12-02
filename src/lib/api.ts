@@ -85,6 +85,8 @@ export interface RoomInfo {
     talkLevel?: 'low' | 'normal' | 'high';
     /** 알림에 대화 내용 보여주기 */
     notifyPreview?: boolean;
+    /** 봇 연결 끊김 알림 */
+    notifyDisc?: boolean;
     /** 방 공지(없으면 null) */
     notice?: string | null;
     noticeAt?: number;
@@ -313,7 +315,7 @@ export const api = {
     call(s, `/api/rooms/${r.id}/push`, { method: 'DELETE', body: { endpoint }, ownerToken: r.ownerToken }),
   pushTest: (s: Settings, r: LocalRoom) => call<{ sent: number; failed: number }>(s, `/api/rooms/${r.id}/push/test`, { method: 'POST', ownerToken: r.ownerToken }),
   /** 알림 조건·소리 */
-  setNotify: (s: Settings, r: LocalRoom, patch: { notifyMode?: NotifyMode; notifySilent?: boolean; notifyName?: string; notifySound?: string; notifyPreview?: boolean }) =>
+  setNotify: (s: Settings, r: LocalRoom, patch: { notifyMode?: NotifyMode; notifySilent?: boolean; notifyName?: string; notifySound?: string; notifyPreview?: boolean; notifyDisc?: boolean }) =>
     call(s, `/api/rooms/${r.id}`, { method: 'PATCH', body: patch, ownerToken: r.ownerToken }),
 
   /** 봇 사용량(오늘 0시부터) */
