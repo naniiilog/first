@@ -123,7 +123,7 @@ export default function JoinScreen() {
         onContentSizeChange={() => atBottom.current && listRef.current?.scrollToEnd({ animated: false })}
         renderItem={({ item }) => {
           if (item.authorId === SYSTEM_ID) {
-            return <Text style={[styles.system, { color: t.systemText, backgroundColor: t.systemPill }]}>{item.text}</Text>;
+            return <Text style={[styles.system, (item.text.length > 22 || item.text.includes('\n')) && styles.systemBox, { color: t.systemText, backgroundColor: t.systemPill }]}>{item.text}</Text>;
           }
           const mine = item.authorId === meId;
           const m = byId[item.authorId];
@@ -205,6 +205,7 @@ const styles = StyleSheet.create({
   chip: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingLeft: 3, paddingRight: 7, paddingVertical: 2, borderRadius: 999 },
   dot: { width: 7, height: 7, borderRadius: 4 },
   system: { alignSelf: 'center', fontSize: 12, paddingHorizontal: 12, paddingVertical: 5, borderRadius: 999, overflow: 'hidden' },
+  systemBox: { borderRadius: 10, maxWidth: '92%', paddingVertical: 8, lineHeight: 18 },
   row: { flexDirection: 'row', gap: 6, alignItems: 'flex-start' },
   bubble: { paddingHorizontal: 11, paddingVertical: 8, borderRadius: 14, gap: 6 },
   photo: { width: 200, height: 200, borderRadius: 10 },

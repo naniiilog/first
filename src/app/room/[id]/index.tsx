@@ -879,6 +879,9 @@ export default function RoomScreen() {
   );
 }
 
+/** 여러 줄이 되는 안내(공지 등)는 동그란 알약 대신 네모 상자로 보여줘요(글이 잘리지 않게) */
+const isLongSystem = (text: string) => text.length > 22 || text.includes('\n');
+
 const intervalShort = (n: number) => (n === 0 ? '실시간' : n >= 60 ? `${n / 60}시간` : `${n}분`);
 const scheduleLabel = (n: number) => (n === 0 ? '실시간' : n >= 60 ? `${n / 60}시간마다` : `${n}분마다`);
 
@@ -1053,7 +1056,7 @@ function MessageRow({
       <>
         {dateLine}
         <View style={{ alignItems: 'center', marginVertical: 6 }}>
-          <Text style={[styles.systemPill, { color: t.systemText, backgroundColor: t.systemPill }]}>{msg.text}</Text>
+          <Text style={[styles.systemPill, isLongSystem(msg.text) && styles.systemBox, { color: t.systemText, backgroundColor: t.systemPill }]}>{msg.text}</Text>
         </View>
       </>
     );
@@ -1142,6 +1145,7 @@ const styles = StyleSheet.create({
   dot: { width: 8, height: 8, borderRadius: 4, marginLeft: 1 },
   errorBar: { paddingHorizontal: 12, paddingVertical: 8, fontSize: 13 },
   systemPill: { fontSize: 12, paddingHorizontal: 12, paddingVertical: 5, borderRadius: 999, overflow: 'hidden', maxWidth: 320 },
+  systemBox: { borderRadius: 10, maxWidth: '92%', paddingVertical: 8, paddingHorizontal: 12, lineHeight: 18 },
   mineRow: { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'flex-end', gap: 5 },
   otherRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 6 },
   otherBubbleLine: { flexDirection: 'row', alignItems: 'flex-end', gap: 5 },
