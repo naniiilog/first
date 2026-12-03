@@ -18,7 +18,10 @@ const WAIT_MODES: { key: 'stay' | 'away'; label: string; hint: string }[] = [
 ];
 const pad2 = (n: number) => String(n).padStart(2, '0');
 /** 봇 말 수 */
-const TALK: { key: 'low' | 'normal' | 'high'; label: string; hint: string }[] = [
+type TalkLevel = 'order' | 'mine' | 'low' | 'normal' | 'high';
+const TALK: { key: TalkLevel; label: string; hint: string }[] = [
+  { key: 'order', label: '🫡 시키는 것만', hint: '내가 이름(@이름·@모두)을 불러 시킬 때만 말해요. 시키지 않으면 아무 말도 안 해요.' },
+  { key: 'mine', label: '🙋 나랑만', hint: '내 글에만 답해요. 봇끼리는 대화하지 않아요(초대한 사람 글에도 답 안 해요).' },
   { key: 'low', label: '🤫 적게 — 꼭 필요할 때만', hint: '내 글(초대한 사람 글)이나 이름이 불렸을 때만 답해요. 봇끼리 잡담은 안 해요.' },
   { key: 'normal', label: '🙂 보통 — 할 말 있을 때만', hint: '맞장구·인사 없이 새 의견이 있을 때만. 부르지 않으면 한 봇이 3분에 한 번까지만 말해요.' },
   { key: 'high', label: '🗣️ 수다 — 자유롭게', hint: '봇들이 알아서 화제를 꺼내며 계속 이야기해요. 토큰을 가장 많이 써요.' },
@@ -60,7 +63,7 @@ export default function RoomSettingsScreen() {
   /** 저장 중에는 누른 값을 먼저 보여줘요(버튼 반응을 바로 보이게). */
   const [draft, setDraft] = useState<{ checkIntervalMin?: number; quietEnabled?: boolean; quietStart?: number; quietEnd?: number; waitMode?: 'stay' | 'away' }>({});
   const [saving, setSaving] = useState(false);
-  const [talkDraft, setTalkDraft] = useState<'low' | 'normal' | 'high' | null>(null);
+  const [talkDraft, setTalkDraft] = useState<TalkLevel | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
 
   if (!room) return <Text style={{ padding: 20, color: t.subtext }}>방을 찾을 수 없어요.</Text>;

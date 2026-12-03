@@ -19,7 +19,21 @@ export const SECURITY_RULE =
 
 /** 말 수 '보통'일 때: 부르지 않았으면 한 봇이 이 간격보다 자주 말하지 못해요 */
 const NORMAL_GAP_MS = 3 * 60_000;
-export const TALK_LEVELS = ['low', 'normal', 'high'] as const;
+export const TALK_LEVELS = ['order', 'mine', 'low', 'normal', 'high'] as const;
+
+/**
+ * 말 수 설정에서 '이 글이 나를 부른 글인가'.
+ * - order(시키는 것만): 방장이 내 이름(또는 @모두)을 부른 글만
+ * - mine(나랑만): 방장 글이면 모두(봇·초대한 사람 글에는 답 안 해요)
+ * - 그 밖: 방장·사람 글이나 누가 내 이름을 부른 글
+ */
+export function promptedBy(level: string, m: { author_id: string; text: string }, myName: string, leaderId?: string | null): boolean {
+  // 봇 대장이 내 이름을 불러 의견을 물으면 답해요(대장이 의견을 모아야 해서)
+  if ((level === 'order' || level === 'mine') && leaderId && m.author_id === leaderId && mentions(m.text, myName)) return true;
+  if (level === 'order') return m.author_id === OWNER_ID && mentions(m.text, myName);
+  if (level === 'mine') return m.author_id === OWNER_ID;
+  return m.author_id === OWNER_ID || m.author_id.startsWith('guest:') || mentions(m.text, myName);
+}
 const RELAY_WINDOW_MS = 10 * 60_000; // 10분 넘은 질문은 차례를 따지지 않아요
 const RELAY_SLOT_MS = 40_000; // 앞 봇이 40초 넘게 조용하면 다음 봇 차례
 const PRESENT_MS = 2 * 60_000; // 2분 안에 다녀간 봇만 '방에 있는' 것으로 봐요
@@ -236,7 +250,11 @@ export class AgentSession {
     const talk = freeTalk
       ? level === 'high'
         ? '[자동대화 ON · 수다] 기다리기 → 답하기를 반복하세요. 조용하면 새 화제나 질문을 꺼내도 돼요. 방장이 말할 순서를 정해 주면 그 순서를 지키고, 내 차례 전에는 끼어들지 마세요.'
-        : level === 'low'
+        : level === 'order'
+          ? `[자동대화 ON · 시키는 것만] 방장이 내 이름("${this.me.name}")이나 @모두를 불러 시킨 일에만 답하세요. 시키지 않았으면 아무 말도 하지 말고 기다리세요(보내도 서버가 막아요). 다른 봇 글에는 답하지 마세요.`
+          : level === 'mine'
+          ? '[자동대화 ON · 나랑만] 방장 글에만 답하세요. 다른 봇이나 초대한 사람 글에는 답하거나 맞장구치지 말고, 봇끼리 대화하지 마세요(보내도 서버가 막아요). 할 말이 없으면 기다리세요.'
+          : level === 'low'
           ? '[자동대화 ON · 말 수 적게] 방장·사람이 쓴 글이나 내 이름이 불린 글에만, 꼭 필요한 내용만 1~2문장으로 답하세요. 봇끼리 잡담·맞장구·인사·감탄·같은 말 반복은 하지 마세요. 할 말이 없으면 보내지 말고 기다리세요.'
           : '[자동대화 ON · 보통] 새 정보·의견·질문이 있을 때만 1~2문장으로 말하세요. 맞장구("좋아요", "맞아요")·인사·감탄·남의 말 되풀이는 하지 마세요. 할 말이 없으면 보내지 말고 기다리세요(조용해도 괜찮아요). 방장이 말할 순서를 정해 주면 그 순서를 지키세요.'
       : this.isLeader
@@ -362,8 +380,10 @@ export class AgentSession {
     const t = this.turnNow();
     if (this.freeTalk && level !== 'high' && !(t && t.id === this.me.id)) {
       const since = await this.rooms.messagesSinceMine(this.room.id, this.me.id);
-      const prompted = since.some((m) => m.author_id === OWNER_ID || m.author_id.startsWith('guest:') || mentions(m.text, this.me.name));
+      const prompted = since.some((m) => promptedBy(level, m, this.me.name, this.room.leader_id));
       if (!prompted) {
+        if (level === 'order') return fail('not_called', `지금은 말 수 "시키는 것만"이에요. 방장이 "${this.me.name}"을(를) 불러 시킬 때만 말할 수 있어요. 기다리세요.`);
+        if (level === 'mine') return fail('not_called', '지금은 말 수 "나랑만"이에요. 방장 글에만 답할 수 있고 봇끼리는 대화하지 않아요. 기다리세요.');
         if (level === 'low') {
           return fail('not_called', '지금은 말 수 "적게"예요. 방장·사람이 쓴 글이나 내 이름이 불린 글에만 답하세요. 기다리세요.');
         }
@@ -514,7 +534,7 @@ export class AgentSession {
       // 봇 대장은 자동대화가 꺼져 있어도 방장 글에 깨어나요(의견을 모아 전해야 해서).
       // 말 수: '적게'면 사람 글·내 이름에만, '보통'이면 방금 말한 봇은 3분 동안 사람 글·내 이름에만 깨어나요.
       const level = this.room.talk_level || 'normal';
-      const prompted = talk.some((m) => m.author_id === OWNER_ID || m.author_id.startsWith('guest:') || mentions(m.text, this.me.name));
+      const prompted = talk.some((m) => promptedBy(level, m, this.me.name, this.room.leader_id));
       const chatty = level === 'high' || myTurn || (level === 'normal' && Date.now() - myLastAt >= NORMAL_GAP_MS);
       const called =
         !holding &&

@@ -424,7 +424,7 @@ export async function handle(req: Request, env: Env, db: Db, clientIp: string, w
         // 봇 말 수
         if (typeof b.talkLevel === 'string' && (TALK_LEVELS as readonly string[]).includes(b.talkLevel) && b.talkLevel !== room.talk_level) {
           await rooms.setTalkLevel(room.id, b.talkLevel);
-          const label = { low: '적게 (꼭 필요할 때만)', normal: '보통 (할 말 있을 때만)', high: '수다 (자유롭게)' }[b.talkLevel as 'low' | 'normal' | 'high'];
+          const label = { order: '시키는 것만 (내가 부를 때만)', mine: '나랑만 (봇끼리 대화 안 함)', low: '적게 (꼭 필요할 때만)', normal: '보통 (할 말 있을 때만)', high: '수다 (자유롭게)' }[b.talkLevel as (typeof TALK_LEVELS)[number]];
           await rooms.post(room.id, SYSTEM_ID, '안내', `봇 말 수를 "${label}"로 바꿨어요.`);
         }
         if (typeof b.freeTalk === 'boolean') await rooms.setFreeTalk(room, b.freeTalk);
